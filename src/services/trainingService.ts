@@ -40,6 +40,7 @@ interface RawInvitation {
   TnsHasSurvey?: boolean | null;
   TnpCertificateFilID?: number | null;
   TnpCertificateIssuedAt?: string | null;
+  TnpVerificationCode?: string | null;
   TnpPersonName?: string | null;
   TnpDocumentNumber?: string | null;
   TnpAreaName?: string | null;
@@ -128,6 +129,7 @@ function normalizeInvitation(row: RawInvitation): TrainingInvitation {
     TnpHasSurvey: toBoolean(row.TnpHasSurvey),
     TnpCertificateFilID: toNumberOrNull(row.TnpCertificateFilID),
     TnpCertificateIssuedAt: toStringOrNull(row.TnpCertificateIssuedAt),
+    TnpVerificationCode: toStringOrNull(row.TnpVerificationCode),
     TnpPersonName: toStringOrNull(row.TnpPersonName),
     TnpDocumentNumber: toStringOrNull(row.TnpDocumentNumber),
     TnpAreaName: toStringOrNull(row.TnpAreaName),
@@ -164,6 +166,9 @@ function groupInvitations(rows: RawInvitation[]): TrainingInvitation[] {
     }
     if (current.TnpCertificateIssuedAt === null) {
       current.TnpCertificateIssuedAt = invitation.TnpCertificateIssuedAt;
+    }
+    if (current.TnpVerificationCode === null) {
+      current.TnpVerificationCode = invitation.TnpVerificationCode;
     }
     if (current.TneVirtualLink === null) {
       current.TneVirtualLink = invitation.TneVirtualLink;

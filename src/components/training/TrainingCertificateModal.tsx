@@ -3,6 +3,7 @@ import { TrainingInvitation } from "@/types/training";
 import { Award, Share2, ShieldCheck, X } from "lucide-react-native";
 import React from "react";
 import { Modal, Pressable, ScrollView, Share, View } from "react-native";
+import QRCode from "react-native-qrcode-svg";
 
 interface Props {
   invitation: TrainingInvitation | null;
@@ -31,7 +32,10 @@ export function TrainingCertificateModal({
       ),
     ).join(", ");
 
-  const verificationCode = `NOVA-CERT-${invitation.TneID}-${invitation.TnpID}`;
+  const verificationCode =
+    invitation.TnpVerificationCode ||
+    `NOVA-CERT-${invitation.TneID}-${invitation.TnpID}`;
+  const verifyUrl = `https://novacoreperu.com/verify/certificate?code=${encodeURIComponent(verificationCode)}`;
   const formattedDate = invitation.TneEndDate
     ? new Date(invitation.TneEndDate).toLocaleDateString("es-PE", {
         day: "2-digit",
@@ -194,9 +198,14 @@ export function TrainingCertificateModal({
                   </View>
                 </View>
 
-                <Text className="mt-4 text-center text-[10px] font-medium tracking-wider text-zinc-400">
-                  Código: {verificationCode}
-                </Text>
+                <View className="mt-4 items-center gap-2">
+                  <View className="rounded-lg border border-zinc-200 bg-white p-2">
+                    <QRCode value={verifyUrl} size={68} />
+                  </View>
+                  <Text className="text-center text-[10px] font-medium tracking-wider text-zinc-500">
+                    Código verificable: {verificationCode}
+                  </Text>
+                </View>
               </View>
             </View>
           </ScrollView>

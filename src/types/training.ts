@@ -59,6 +59,7 @@ export interface TrainingInvitation {
   TnpHasSurvey: boolean;
   TnpCertificateFilID: number | null;
   TnpCertificateIssuedAt: string | null;
+  TnpVerificationCode: string | null;
   TnpPersonName: string | null;
   TnpDocumentNumber: string | null;
   TnpAreaName: string | null;
