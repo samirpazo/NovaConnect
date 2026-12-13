@@ -9,6 +9,15 @@
     background-color: hsl(var(--background));
   }
 
+  * {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  *::-webkit-scrollbar {
+    display: none;
+  }
+
   :root {
     --background: 240 4.8% 95.9%; /* Gris ultra claro (#f4f4f5) */
     --foreground: 240 5.9% 10%; /* Carbón oscuro */
