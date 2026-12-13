@@ -4,6 +4,7 @@ import {
   TrainingEventFile,
   TrainingFilePreview,
   TrainingInvitation,
+  TrainingSessionLink,
   TrainingSurveyAnswers,
 } from "@/types/training";
 import CryptoJS from "crypto-js";
@@ -20,7 +21,10 @@ interface RawInvitation {
   TnpID?: number | null;
   TneID?: number | null;
   TneName?: string | null;
+  TneDescription?: string | null;
   TneEventTypeName?: string | null;
+  TneModalityName?: string | null;
+  TneStatus?: number | null;
   TnpRegistrationStatus?: number | null;
   TnpConfirmedAt?: string | null;
   TnpDeclineReason?: string | null;
@@ -33,11 +37,20 @@ interface RawInvitation {
   TneLocation?: string | null;
   TneVirtualLink?: string | null;
   TnpHasSurvey?: boolean | null;
+  TnsHasSurvey?: boolean | null;
   TnpCertificateFilID?: number | null;
+  TnpPersonName?: string | null;
+  TnpDocumentNumber?: string | null;
+  TnpAreaName?: string | null;
+  TnpPositionName?: string | null;
+  TneTotalHours?: number | null;
   TnsID?: number | null;
+  TnsNumber?: number | null;
+  TnsTitle?: string | null;
   TnsTopicName?: string | null;
   TnsStartDateTime?: string | null;
   TnsEndDateTime?: string | null;
+  TnsRecordingUrl?: string | null;
 }
 
 function readEnvelope<T>(raw: unknown, fallbackMessage: string): T {
@@ -96,7 +109,10 @@ function normalizeInvitation(row: RawInvitation): TrainingInvitation {
     TnpID: toNumberOrNull(row.TnpID) ?? 0,
     TneID: toNumberOrNull(row.TneID) ?? 0,
     TneName: toStringOrNull(row.TneName) ?? "Capacitación",
+    TneDescription: toStringOrNull(row.TneDescription),
     TneEventTypeName: toStringOrNull(row.TneEventTypeName),
+    TneModalityName: toStringOrNull(row.TneModalityName),
+    TneStatus: toNumberOrNull(row.TneStatus) ?? 1,
     TnpRegistrationStatus: toNumberOrNull(row.TnpRegistrationStatus) ?? 0,
     TnpConfirmedAt: toStringOrNull(row.TnpConfirmedAt),
     TnpDeclineReason: toStringOrNull(row.TnpDeclineReason),
@@ -110,6 +126,11 @@ function normalizeInvitation(row: RawInvitation): TrainingInvitation {
     TneVirtualLink: toStringOrNull(row.TneVirtualLink),
     TnpHasSurvey: toBoolean(row.TnpHasSurvey),
     TnpCertificateFilID: toNumberOrNull(row.TnpCertificateFilID),
+    TnpPersonName: toStringOrNull(row.TnpPersonName),
+    TnpDocumentNumber: toStringOrNull(row.TnpDocumentNumber),
+    TnpAreaName: toStringOrNull(row.TnpAreaName),
+    TnpPositionName: toStringOrNull(row.TnpPositionName),
+    TneTotalHours: toNumberOrNull(row.TneTotalHours) ?? 0,
     sessions: [],
   };
 }
@@ -148,22 +169,31 @@ function groupInvitations(rows: RawInvitation[]): TrainingInvitation[] {
     const invitation = grouped.get(toNumberOrNull(row.TnpID) ?? 0);
     const sessionId = toNumberOrNull(row.TnsID);
     if (!invitation || sessionId === null) continue;
-    if (invitation.sessions.some((session) => session.TnsID === sessionId)) continue;
+    if (invitation.sessions.some((session) => session.TnsID === sessionId))
+      continue;
 
     invitation.sessions.push({
       TnsID: sessionId,
+      TnsNumber: toNumberOrNull(row.TnsNumber),
+      TnsTitle: toStringOrNull(row.TnsTitle),
       TnsTopicName: toStringOrNull(row.TnsTopicName),
       TnsStartDateTime: toStringOrNull(row.TnsStartDateTime),
       TnsEndDateTime: toStringOrNull(row.TnsEndDateTime),
+      TnsRecordingUrl: toStringOrNull(row.TnsRecordingUrl),
       TsiInstructorName: toStringOrNull(row.TsiInstructorName),
+      TnsHasSurvey: toBoolean(row.TnsHasSurvey),
     });
   }
 
   const invitations = Array.from(grouped.values());
   for (const invitation of invitations) {
     invitation.sessions.sort((a, b) => {
-      const left = a.TnsStartDateTime ? new Date(a.TnsStartDateTime).getTime() : 0;
-      const right = b.TnsStartDateTime ? new Date(b.TnsStartDateTime).getTime() : 0;
+      const left = a.TnsStartDateTime
+        ? new Date(a.TnsStartDateTime).getTime()
+        : 0;
+      const right = b.TnsStartDateTime
+        ? new Date(b.TnsStartDateTime).getTime()
+        : 0;
       return left - right;
     });
   }
@@ -227,7 +257,7 @@ export const trainingService = {
     const rows =
       readEnvelope<RawInvitation[] | null>(
         data,
-        "No se pudieron cargar las capacitaciones."
+        "No se pudieron cargar las capacitaciones.",
       ) ?? [];
     return groupInvitations(rows);
   },
@@ -237,48 +267,79 @@ export const trainingService = {
     const rows =
       readEnvelope<Record<string, unknown>[] | null>(
         data,
-        "No se pudieron cargar las asistencias."
+        "No se pudieron cargar las asistencias.",
       ) ?? [];
     return rows.map(normalizeAttendance);
   },
 
   async confirmInvitation(tnpID: number): Promise<boolean> {
     const { data } = await api.post(`/MpwTrainingParticipant/Confirm/${tnpID}`);
-    return readEnvelope<boolean>(data, "No se pudo confirmar la asistencia.") === true;
+    return (
+      readEnvelope<boolean>(data, "No se pudo confirmar la asistencia.") ===
+      true
+    );
   },
 
   async declineInvitation(
     tnpID: number,
     reason: string,
-    comment?: string | null
+    comment?: string | null,
   ): Promise<boolean> {
-    const { data } = await api.post(`/MpwTrainingParticipant/Decline/${tnpID}`, {
-      Reason: reason,
-      Comment: comment && comment.trim().length > 0 ? comment.trim() : null,
-    });
-    return readEnvelope<boolean>(data, "No se pudo registrar el rechazo.") === true;
+    const { data } = await api.post(
+      `/MpwTrainingParticipant/Decline/${tnpID}`,
+      {
+        Reason: reason,
+        Comment: comment && comment.trim().length > 0 ? comment.trim() : null,
+      },
+    );
+    return (
+      readEnvelope<boolean>(data, "No se pudo registrar el rechazo.") === true
+    );
   },
 
   async confirmAttendance(tnaID: number): Promise<boolean> {
     const { data } = await api.post(`/MpwTrainingAttendance/Confirm/${tnaID}`);
-    return readEnvelope<boolean>(data, "No se pudo registrar la asistencia.") === true;
+    return (
+      readEnvelope<boolean>(data, "No se pudo registrar la asistencia.") ===
+      true
+    );
   },
 
   async getEventFiles(eventId: number): Promise<TrainingEventFile[]> {
     const { data } = await api.get(
-      `/MpwTrainingEventFile/ForPerson/${eventId}`
+      `/MpwTrainingEventFile/ForPerson/${eventId}`,
     );
     const rows =
       readEnvelope<Record<string, unknown>[] | null>(
         data,
-        "No se pudieron cargar los materiales."
+        "No se pudieron cargar los materiales.",
       ) ?? [];
     return rows.map(normalizeEventFile);
+  },
+
+  async getSessionLinks(sessionId: number): Promise<TrainingSessionLink[]> {
+    const { data } = await api.post("/MpwTrainingSessionLink/List", {
+      PageSize: -1,
+      Filter: { TnsID: sessionId },
+    });
+    const rows =
+      readEnvelope<Record<string, unknown>[] | null>(
+        data,
+        "No se pudieron cargar los enlaces.",
+      ) ?? [];
+    return rows.map((r) => ({
+      TslID: toNumberOrNull(r.TslID) ?? 0,
+      TnsID: toNumberOrNull(r.TnsID) ?? 0,
+      TslTitle: toStringOrNull(r.TslTitle) ?? "Material",
+      TslUrl: toStringOrNull(r.TslUrl) ?? "",
+      TslType: toNumberOrNull(r.TslType) ?? 1,
+    }));
   },
 
   async submitSurvey(answers: TrainingSurveyAnswers): Promise<void> {
     const { data } = await api.post("/MpwTrainingSurvey/Submit", {
       TnpID: answers.TnpID,
+      TnsID: answers.TnsID,
       TnvObjectivesMet: answers.TnvObjectivesMet,
       TnvExamplesWereUseful: answers.TnvExamplesWereUseful,
       TnvTopicsWereCovered: answers.TnvTopicsWereCovered,
@@ -298,7 +359,7 @@ export const trainingService = {
     });
 
     const mimeType = resolveMimeType(
-      (response.headers?.["content-type"] as string | undefined) ?? null
+      (response.headers?.["content-type"] as string | undefined) ?? null,
     );
     const isImage = mimeType.startsWith("image/");
 

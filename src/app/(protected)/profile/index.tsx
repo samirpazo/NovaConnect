@@ -3,13 +3,22 @@ import { FullScreenPhotoModal } from "@/components/profile/FullScreenPhotoModal"
 import { PersonalInfoCard } from "@/components/profile/PersonalInfoCard";
 import { ProfileActionsCard } from "@/components/profile/ProfileActionsCard";
 import { ProfileHeader } from "@/components/profile/ProfileHeader";
+import { TrainingInvitationModal } from "@/components/training/TrainingInvitationModal";
 import { Text } from "@/components/ui/text";
 import { AlertHelper } from "@/lib/alert";
 import { fileService } from "@/services/fileService";
+import { trainingService } from "@/services/trainingService";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { usePreferenceStore } from "@/stores/usePreferenceStore";
+import { TRAINING_STATUS, TrainingInvitation } from "@/types/training";
 import { router } from "expo-router";
-import { Headset, LogOut, Settings } from "lucide-react-native";
+import {
+  ChevronRight,
+  GraduationCap,
+  Headset,
+  LogOut,
+  Settings,
+} from "lucide-react-native";
 import * as React from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -28,6 +37,38 @@ export default function ProfileScreen() {
     user?.PrsDocumentNumber || String(user?.PrsID ?? user?.UsrID ?? "");
   const [photoVisible, setPhotoVisible] = React.useState(false);
   const [myPhoto, setMyPhoto] = React.useState<string | null>(null);
+  const [pendingPopup, setPendingPopup] =
+    React.useState<TrainingInvitation | null>(null);
+  const [bannerTraining, setBannerTraining] =
+    React.useState<TrainingInvitation | null>(null);
+  const popupShownRef = React.useRef(false);
+
+  const loadTrainingAlerts = React.useCallback(async () => {
+    if (!isOnline) return;
+    try {
+      const list = await trainingService.getInvitations();
+      const pendingActive = list.find((item) => {
+        if (item.TnpRegistrationStatus !== TRAINING_STATUS.PENDING) return false;
+        if (!item.TneConfirmationDeadline) return true;
+        return new Date(item.TneConfirmationDeadline).getTime() >= Date.now();
+      });
+      if (pendingActive) {
+        setBannerTraining(pendingActive);
+        if (!popupShownRef.current) {
+          popupShownRef.current = true;
+          setPendingPopup(pendingActive);
+        }
+      } else {
+        setBannerTraining(list[0] ?? null);
+      }
+    } catch {
+      // Non-blocking on profile load
+    }
+  }, [isOnline]);
+
+  React.useEffect(() => {
+    void loadTrainingAlerts();
+  }, [loadTrainingAlerts]);
 
   // Muestra la copia local primero y la actualiza al recuperar conexión.
   React.useEffect(() => {
@@ -82,6 +123,32 @@ export default function ProfileScreen() {
             </View>
           </View>
 
+          {bannerTraining && (
+            <Pressable
+              onPress={() => setPendingPopup(bannerTraining)}
+              className="flex-row items-center gap-3 rounded-2xl border border-blue-500/40 bg-blue-600/10 px-4 py-3 active:opacity-80"
+            >
+              <View className="rounded-xl bg-blue-600 p-2">
+                <GraduationCap size={18} color="#ffffff" />
+              </View>
+              <View className="flex-1">
+                <Text className="text-[10px] font-bold uppercase text-blue-400">
+                  {bannerTraining.TnpRegistrationStatus ===
+                  TRAINING_STATUS.PENDING
+                    ? "INVITACIÓN PENDIENTE"
+                    : "CAPACITACIÓN ASIGNADA"}
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  className="text-xs font-bold text-foreground"
+                >
+                  {bannerTraining.TneName}
+                </Text>
+              </View>
+              <ChevronRight size={16} color="#60a5fa" />
+            </Pressable>
+          )}
+
           <View>
             <PersonalInfoCard
               documentNumber={user?.PrsDocumentNumber}
@@ -97,6 +164,13 @@ export default function ProfileScreen() {
               qrValue={user?.PrsDocumentNumber}
               primaryColor={primaryColor}
               actions={[
+                {
+                  key: "trainings",
+                  label: "Capacitaciones",
+                  description: "Eventos, encuestas y constancias",
+                  icon: GraduationCap,
+                  onPress: () => router.push("/(protected)/home/trainings"),
+                },
                 {
                   key: "help",
                   label: "Centro de Ayuda",
@@ -147,6 +221,13 @@ export default function ProfileScreen() {
         photo={myPhoto}
         name={user?.FullName || user?.PrsName}
         onClose={() => setPhotoVisible(false)}
+      />
+
+      <TrainingInvitationModal
+        invitation={pendingPopup}
+        visible={!!pendingPopup}
+        onClose={() => setPendingPopup(null)}
+        onUpdated={() => void loadTrainingAlerts()}
       />
     </SafeAreaView>
   );

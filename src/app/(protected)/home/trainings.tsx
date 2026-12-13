@@ -1,69 +1,50 @@
+import { SessionSurveyModal } from "@/components/training/SessionSurveyModal";
+import { TrainingCertificateModal } from "@/components/training/TrainingCertificateModal";
+import { TrainingInvitationModal } from "@/components/training/TrainingInvitationModal";
+import { Text } from "@/components/ui/text";
 import { showToast } from "@/lib/toast";
 import { trainingService } from "@/services/trainingService";
-import { TrainingEventFile, TrainingInvitation } from "@/types/training";
-import { api, API_URL } from "@/lib/axios";
-import CryptoJS from "crypto-js";
-import { storage } from "@/lib/storage";
 import { usePreferenceStore } from "@/stores/usePreferenceStore";
+import {
+  TRAINING_STATUS,
+  TrainingInvitation,
+  TrainingSession,
+  TrainingSessionLink,
+} from "@/types/training";
 import { router } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  ArrowLeft,
+  Award,
+  CalendarDays,
+  CheckCircle2,
+  ClipboardList,
+  ExternalLink,
+  MapPin,
+  Video,
+} from "lucide-react-native";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Image,
   Linking,
   Modal,
   Pressable,
-  Platform,
   RefreshControl,
   ScrollView,
-  Switch,
-  TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Text } from "@/components/ui/text";
-import { Award, CalendarDays, ChevronDown, ChevronUp, FileText, MapPin, Video } from "lucide-react-native";
 
-type TrainingCard = TrainingInvitation;
-type SurveyAnswers = {
-  TnvObjectivesMet: boolean;
-  TnvExamplesWereUseful: boolean;
-  TnvTopicsWereCovered: boolean;
-  TnvUsefulForWork: boolean;
-  TnvTimeWasSufficient: boolean;
-};
-
-const toBase64 = (bytes: Uint8Array) => {
-  const words: number[] = [];
-  for (let offset = 0; offset < bytes.length; offset += 4) {
-    words.push(
-      ((bytes[offset] ?? 0) << 24) |
-        ((bytes[offset + 1] ?? 0) << 16) |
-        ((bytes[offset + 2] ?? 0) << 8) |
-        (bytes[offset + 3] ?? 0),
-    );
-  }
-  return CryptoJS.enc.Base64.stringify(
-    CryptoJS.lib.WordArray.create(words, bytes.length),
-  );
-};
-
-const emptySurvey: SurveyAnswers = {
-  TnvObjectivesMet: true,
-  TnvExamplesWereUseful: true,
-  TnvTopicsWereCovered: true,
-  TnvUsefulForWork: true,
-  TnvTimeWasSufficient: true,
-};
-
-const eventEnd = (item: TrainingCard) =>
+const eventEnd = (item: TrainingInvitation) =>
   new Date(item.TneEndDate ?? item.TneStartDate ?? 0).getTime();
 
 const formatDate = (value: string | null) =>
   value
     ? new Date(value).toLocaleString("es-PE", {
-        dateStyle: "medium",
-        timeStyle: "short",
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
       })
     : "Fecha por confirmar";
 
@@ -71,19 +52,26 @@ export default function TrainingsScreen() {
   const { primaryColor: storePrimaryColor } = usePreferenceStore();
   const primaryColor = storePrimaryColor || "#002aff";
   const [items, setItems] = useState<TrainingInvitation[]>([]);
-  const [materials, setMaterials] = useState<TrainingEventFile[]>([]);
-  const [activeItem, setActiveItem] = useState<TrainingCard | null>(null);
-  const [declineItem, setDeclineItem] = useState<TrainingCard | null>(null);
-  const [surveyItem, setSurveyItem] = useState<TrainingCard | null>(null);
-  const [reason, setReason] = useState("");
-  const [comment, setComment] = useState("");
-  const [survey, setSurvey] = useState<SurveyAnswers>(emptySurvey);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [token, setToken] = useState<string | null>(null);
-  const [history, setHistory] = useState(false);
-  const [preview, setPreview] = useState<{ uri: string; mimeType: string } | null>(null);
+  const [tab, setTab] = useState<"upcoming" | "history">("upcoming");
+
+  const [detailInvitation, setDetailInvitation] =
+    useState<TrainingInvitation | null>(null);
+  const [certificateInvitation, setCertificateInvitation] =
+    useState<TrainingInvitation | null>(null);
+  const [surveyTarget, setSurveyTarget] = useState<{
+    tnpId: number;
+    tnsId: number | null;
+    title: string;
+    instructorName: string | null;
+  } | null>(null);
+
+  const [materialsModal, setMaterialsModal] = useState<{
+    title: string;
+    recordingUrl: string | null;
+    links: TrainingSessionLink[];
+  } | null>(null);
 
   const load = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -100,261 +88,436 @@ export default function TrainingsScreen() {
 
   useEffect(() => {
     void load();
-    void storage.getItem("token").then(setToken);
   }, [load]);
 
-  const cards = useMemo(
-    () => [...items].sort((left, right) =>
-      new Date(left.TneStartDate ?? 0).getTime() - new Date(right.TneStartDate ?? 0).getTime(),
-    ),
+  const upcomingItems = useMemo(
+    () =>
+      items.filter((i) => eventEnd(i) >= Date.now() && i.TneStatus !== 3),
+    [items],
+  );
+  const historyItems = useMemo(
+    () =>
+      items.filter((i) => eventEnd(i) < Date.now() || i.TneStatus === 3),
     [items],
   );
 
-  const visibleCards = cards.filter((item) =>
-    history ? eventEnd(item) < Date.now() : eventEnd(item) >= Date.now(),
+  const kpis = useMemo(
+    () => ({
+      total: items.length,
+      confirmed: items.filter(
+        (i) => i.TnpRegistrationStatus === TRAINING_STATUS.CONFIRMED,
+      ).length,
+      certificates: items.filter(
+        (i) =>
+          i.TnpCertificateFilID != null ||
+          (i.TnpRegistrationStatus === TRAINING_STATUS.CONFIRMED &&
+            (eventEnd(i) < Date.now() || i.TneStatus === 3)),
+      ).length,
+    }),
+    [items],
   );
 
-  const openMaterials = async (item: TrainingCard) => {
-    setActiveItem(item);
-    try {
-      setMaterials(await trainingService.getEventFiles(item.TneID));
-    } catch {
-      setMaterials([]);
-      showToast.error("No se pudieron cargar los materiales.");
+  const openSessionMaterials = async (
+    invitation: TrainingInvitation,
+    session?: TrainingSession,
+  ) => {
+    const tnsId = session?.TnsID ?? invitation.sessions[0]?.TnsID ?? null;
+    const recordingUrl =
+      session?.TnsRecordingUrl ?? invitation.sessions[0]?.TnsRecordingUrl ?? null;
+    let links: TrainingSessionLink[] = [];
+    if (tnsId) {
+      try {
+        links = await trainingService.getSessionLinks(tnsId);
+      } catch {
+        links = [];
+      }
     }
+    if (!recordingUrl && links.length === 0) {
+      showToast.info("Esta capacitación aún no tiene materiales publicados.");
+      return;
+    }
+    setMaterialsModal({
+      title: session?.TnsTitle || invitation.TneName,
+      recordingUrl,
+      links,
+    });
   };
 
-  const openFile = async (fileId: number) => {
-    try {
-      const response = await api.get(`/GenFiles/${fileId}/preview`, {
-        responseType: "arraybuffer",
-      });
-      const mimeType = String(response.headers["content-type"] || "application/octet-stream");
-      const bytes = new Uint8Array(response.data as ArrayBuffer);
-      // ponytail: in-memory preview is capped at 30 MB; add streamed native downloads if file sizes grow.
-      if (bytes.length > 30 * 1024 * 1024) throw new Error("Archivo demasiado grande para vista previa.");
-      setPreview({ uri: `data:${mimeType};base64,${toBase64(bytes)}`, mimeType });
-    } catch {
-      showToast.error("No se pudo abrir el archivo.");
-    }
-  };
-
-  const confirm = async (item: TrainingCard) => {
-    setBusy(true);
-    try {
-      await trainingService.confirmInvitation(item.TnpID);
-      showToast.success("Asistencia confirmada.");
-      await load(true);
-    } catch {
-      showToast.error("No se pudo confirmar. El plazo pudo haber vencido.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const saveDecline = async () => {
-    if (!declineItem || !reason.trim()) return;
-    setBusy(true);
-    try {
-      await trainingService.declineInvitation(declineItem.TnpID, reason.trim(), comment.trim());
-      setDeclineItem(null);
-      setReason("");
-      setComment("");
-      showToast.success("Invitación declinada.");
-      await load(true);
-    } catch {
-      showToast.error("No se pudo declinar. El plazo pudo haber vencido.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const saveSurvey = async () => {
-    if (!surveyItem) return;
-    setBusy(true);
-    try {
-      await trainingService.submitSurvey({
-        TnpID: surveyItem.TnpID,
-        ...survey,
-        TnvComments: null,
-      });
-      setSurveyItem(null);
-      setSurvey(emptySurvey);
-      showToast.success("Encuesta registrada.");
-      await load(true);
-    } catch {
-      showToast.error("No se pudo guardar la encuesta.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const canRespond = (item: TrainingCard) =>
-    item.TnpRegistrationStatus === 1 &&
-    (!item.TneConfirmationDeadline || new Date(item.TneConfirmationDeadline).getTime() >= Date.now());
-
-  const renderCard = (item: TrainingCard) => (
-    <View key={item.TneID} className="mb-4 overflow-hidden rounded-3xl border border-border/50 bg-card">
-      {item.TneFlyerFilID && (
-        <Pressable onPress={() => void openFile(item.TneFlyerFilID!)}>
-          <Image
-            source={{
-              uri: `${API_URL}/GenFiles/${item.TneFlyerFilID}/preview`,
-              headers: Platform.OS !== "web" && token ? { Authorization: `Bearer ${token}`, "X-Nova-Client": "nova-connect", "X-Client-Platform": "native" } : undefined,
-            }}
-            resizeMode="cover"
-            className="h-48 w-full bg-secondary"
-          />
-        </Pressable>
-      )}
-      <View className="gap-3 p-4">
-        <View className="flex-row items-start justify-between gap-3">
-          <View className="flex-1 gap-1">
-            <Text className="text-[11px] font-poppins-semibold uppercase tracking-widest text-primary" style={{ color: primaryColor }}>
-              {item.TneEventTypeName || "Capacitación"}
-            </Text>
-            <Text className="text-lg font-poppins-semibold text-foreground">{item.TneName}</Text>
-            <Text className="text-sm text-muted-foreground">{formatDate(item.TneStartDate)}</Text>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={activeItem?.TneID === item.TneID ? "Cerrar detalle" : "Ver detalle"}
-            onPress={() => void openMaterials(item)}
-            className="rounded-xl bg-secondary p-2.5"
-          >
-            {activeItem?.TneID === item.TneID ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-          </Pressable>
-        </View>
-        <View className="flex-row flex-wrap gap-x-4 gap-y-2">
-          {item.TneLocation && <View className="flex-row items-center gap-1"><MapPin size={14} color={primaryColor} /><Text className="text-xs text-muted-foreground">{item.TneLocation}</Text></View>}
-          {item.TneVirtualLink && <Pressable onPress={() => void Linking.openURL(item.TneVirtualLink!)} className="flex-row items-center gap-1"><Video size={14} color={primaryColor} /><Text className="text-xs" style={{ color: primaryColor }}>Enlace virtual</Text></Pressable>}
-        </View>
-        <View className="flex-row flex-wrap gap-2">
-          {canRespond(item) && (
-            <>
-              <Pressable disabled={busy} onPress={() => void confirm(item)} className="rounded-xl px-4 py-3" style={{ backgroundColor: primaryColor }}>
-                <Text className="font-poppins-semibold text-sm text-white">Confirmar</Text>
-              </Pressable>
-              <Pressable disabled={busy} onPress={() => setDeclineItem(item)} className="rounded-xl border border-border px-4 py-3">
-                <Text className="font-poppins-semibold text-sm text-foreground">Declinar</Text>
-              </Pressable>
-            </>
-          )}
-          {item.TnpRegistrationStatus === 1 && !canRespond(item) && <Text className="py-3 text-xs text-muted-foreground">El plazo de respuesta venció.</Text>}
-          {item.TnpRegistrationStatus === 2 && <Text className="py-3 text-xs font-poppins-semibold text-emerald-600">Inscripción confirmada</Text>}
-          {item.TnpRegistrationStatus === 3 && <Text className="py-3 text-xs font-poppins-semibold text-muted-foreground">Invitación declinada</Text>}
-        </View>
-        {eventEnd(item) < Date.now() && item.TnpRegistrationStatus === 2 && !item.TnpHasSurvey && (
-          <Pressable onPress={() => setSurveyItem(item)} className="flex-row items-center gap-2 self-start rounded-xl bg-secondary px-3 py-2.5">
-            <CalendarDays size={16} color={primaryColor} />
-            <Text className="text-sm font-poppins-semibold text-foreground">Responder encuesta</Text>
-          </Pressable>
-        )}
-        {item.TnpCertificateFilID && (
-          <Pressable onPress={() => void openFile(item.TnpCertificateFilID!)} className="flex-row items-center gap-2 self-start rounded-xl bg-secondary px-3 py-2.5">
-            <Award size={16} color={primaryColor} />
-            <Text className="text-sm font-poppins-semibold text-foreground">Ver constancia</Text>
-          </Pressable>
-        )}
-        {activeItem?.TneID === item.TneID && (
-          <View className="gap-3 border-t border-border/50 pt-3">
-            <Text className="font-poppins-semibold text-sm text-foreground">Sesiones</Text>
-            {item.sessions.map((session, index) => (
-              <View key={`${session.TnsID ?? index}-${session.TnsStartDateTime}`} className="rounded-2xl bg-secondary/50 p-3">
-                <Text className="font-poppins-semibold text-sm text-foreground">{session.TnsTopicName || item.TneName}</Text>
-                <Text className="mt-1 text-xs text-muted-foreground">{formatDate(session.TnsStartDateTime)}{session.TnsEndDateTime ? ` · ${formatDate(session.TnsEndDateTime)}` : ""}</Text>
-                {session.TsiInstructorName && <Text className="mt-1 text-xs text-muted-foreground">Capacitador: {session.TsiInstructorName}</Text>}
-              </View>
-            ))}
-            <Text className="font-poppins-semibold text-sm text-foreground">Flyer y materiales</Text>
-            {materials.length === 0 ? <Text className="text-xs text-muted-foreground">No hay materiales disponibles.</Text> : materials.map((file) => (
-              <Pressable key={file.TefID} onPress={() => void openFile(file.FilID)} className="flex-row items-center gap-2 rounded-2xl bg-secondary/50 p-3">
-                <FileText size={16} color={primaryColor} />
-                <Text className="flex-1 text-sm text-foreground">{file.TefFileName || (file.TefIsFlyer ? "Flyer" : `Material ${file.TefID}`)}</Text>
-              </Pressable>
-            ))}
-          </View>
-        )}
-      </View>
-    </View>
-  );
+  const visibleItems = tab === "upcoming" ? upcomingItems : historyItems;
 
   return (
-    <SafeAreaView className="flex-1 bg-background" edges={["bottom"]}>
+    <SafeAreaView className="flex-1 bg-background" edges={["top"]}>
+      {/* Header */}
+      <View className="flex-row items-center gap-3 border-b border-border/50 px-4 py-3">
+        <Pressable
+          onPress={() => router.back()}
+          className="rounded-lg bg-muted/50 p-2"
+        >
+          <ArrowLeft size={18} color="#9ca3af" />
+        </Pressable>
+        <Text className="text-lg font-bold text-foreground">
+          Capacitaciones
+        </Text>
+      </View>
+
       <ScrollView
-        className="flex-1"
-        contentContainerStyle={{ paddingBottom: 32 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} tintColor={primaryColor} />}
+        contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void load(true)}
+          />
+        }
       >
-        <View className="mx-auto w-full max-w-2xl gap-4 px-5 py-5">
-          <View className="flex-row items-center justify-between">
-            <View className="flex-1">
-              <Text className="text-2xl font-poppins-bold text-foreground">Capacitaciones</Text>
-              <Text className="mt-1 text-sm text-muted-foreground">Invitaciones, materiales y constancias</Text>
-            </View>
-            <Pressable onPress={() => router.back()} className="rounded-xl bg-secondary px-3 py-2"><Text className="text-sm text-foreground">Volver</Text></Pressable>
+        {/* KPIs */}
+        <View className="mb-4 flex-row gap-2.5">
+          <View className="flex-1 items-center rounded-2xl border border-border/50 bg-card py-3">
+            <Text className="text-xl font-extrabold text-blue-500">
+              {kpis.total}
+            </Text>
+            <Text className="text-[11px] text-muted-foreground">
+              Total Eventos
+            </Text>
           </View>
-          <View className="flex-row gap-2 rounded-2xl bg-secondary p-1">
-            {[false, true].map((isHistory) => (
-              <Pressable key={String(isHistory)} onPress={() => setHistory(isHistory)} className="flex-1 rounded-xl px-3 py-2.5" style={!history === !isHistory ? { backgroundColor: "#ffffff" } : undefined}>
-                <Text className="text-center text-sm font-poppins-semibold text-foreground">{isHistory ? "Históricas" : "Próximas"}</Text>
-              </Pressable>
-            ))}
+          <View className="flex-1 items-center rounded-2xl border border-border/50 bg-card py-3">
+            <Text className="text-xl font-extrabold text-emerald-500">
+              {kpis.confirmed}
+            </Text>
+            <Text className="text-[11px] text-muted-foreground">
+              Confirmadas
+            </Text>
           </View>
-          {loading ? <ActivityIndicator color={primaryColor} className="mt-8" /> : visibleCards.length ? visibleCards.map(renderCard) : (
-            <View className="items-center rounded-3xl border border-border/50 bg-card px-6 py-12">
-              <CalendarDays size={28} color={primaryColor} />
-              <Text className="mt-3 text-base font-poppins-semibold text-foreground">No hay capacitaciones {history ? "históricas" : "próximas"}</Text>
-              <Text className="mt-1 text-center text-sm text-muted-foreground">Las invitaciones aparecerán aquí cuando estén disponibles.</Text>
-            </View>
-          )}
+          <View className="flex-1 items-center rounded-2xl border border-border/50 bg-card py-3">
+            <Text className="text-xl font-extrabold text-amber-500">
+              {kpis.certificates}
+            </Text>
+            <Text className="text-[11px] text-muted-foreground">
+              Constancias
+            </Text>
+          </View>
         </View>
+
+        {/* Tabs */}
+        <View className="mb-4 flex-row rounded-xl bg-muted/50 p-1">
+          <Pressable
+            onPress={() => setTab("upcoming")}
+            className={`flex-1 items-center rounded-lg py-2 ${
+              tab === "upcoming" ? "bg-card shadow-sm" : ""
+            }`}
+          >
+            <Text
+              className={`text-xs font-bold ${
+                tab === "upcoming"
+                  ? "text-foreground"
+                  : "text-muted-foreground"
+              }`}
+            >
+              Próximas ({upcomingItems.length})
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setTab("history")}
+            className={`flex-1 items-center rounded-lg py-2 ${
+              tab === "history" ? "bg-card shadow-sm" : ""
+            }`}
+          >
+            <Text
+              className={`text-xs font-bold ${
+                tab === "history" ? "text-foreground" : "text-muted-foreground"
+              }`}
+            >
+              Historial ({historyItems.length})
+            </Text>
+          </Pressable>
+        </View>
+
+        {loading ? (
+          <View className="py-12 items-center">
+            <ActivityIndicator color={primaryColor} />
+          </View>
+        ) : visibleItems.length === 0 ? (
+          <View className="rounded-2xl border border-dashed border-border p-8 items-center">
+            <Text className="text-sm text-muted-foreground">
+              No tienes capacitaciones en esta sección.
+            </Text>
+          </View>
+        ) : (
+          <View className="gap-3">
+            {visibleItems.map((item) => {
+              const isConfirmed =
+                item.TnpRegistrationStatus === TRAINING_STATUS.CONFIRMED;
+              const isDeclined =
+                item.TnpRegistrationStatus === TRAINING_STATUS.DECLINED;
+              const isPending =
+                item.TnpRegistrationStatus === TRAINING_STATUS.PENDING;
+              const deadlinePassed = item.TneConfirmationDeadline
+                ? new Date(item.TneConfirmationDeadline).getTime() < Date.now()
+                : false;
+
+              const statusLabel = isConfirmed
+                ? "✓ Asistiré"
+                : isDeclined
+                  ? "No asistiré"
+                  : isPending && deadlinePassed
+                    ? "Vencido"
+                    : "Pendiente";
+
+              const statusStyle = isConfirmed
+                ? "bg-emerald-500/20 text-emerald-400"
+                : isDeclined
+                  ? "bg-rose-500/20 text-rose-400"
+                  : "bg-amber-500/20 text-amber-400";
+
+              const firstSession = item.sessions[0] ?? null;
+
+              return (
+                <View
+                  key={item.TnpID}
+                  className="rounded-2xl border border-border/60 bg-card p-4 shadow-sm"
+                >
+                  {/* Top badges */}
+                  <View className="mb-2 flex-row items-center justify-between">
+                    <View className="flex-row items-center gap-1.5">
+                      <View className="rounded-md bg-blue-600 px-2 py-0.5">
+                        <Text className="text-[10px] font-bold uppercase text-white">
+                          {item.TneEventTypeName || "CAPACITACIÓN"}
+                        </Text>
+                      </View>
+                      {item.TneModalityName && (
+                        <View className="rounded-md bg-muted px-2 py-0.5">
+                          <Text className="text-[10px] font-semibold text-foreground">
+                            {item.TneModalityName}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                    <View className={`rounded-full px-2.5 py-0.5 ${statusStyle}`}>
+                      <Text className="text-[10px] font-bold">
+                        {statusLabel}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <Text className="text-base font-bold text-foreground">
+                    {item.TneName}
+                  </Text>
+                  {item.TneDescription && (
+                    <Text
+                      numberOfLines={2}
+                      className="mt-1 text-xs text-muted-foreground"
+                    >
+                      {item.TneDescription}
+                    </Text>
+                  )}
+
+                  <View className="mt-2.5 gap-1">
+                    <View className="flex-row items-center gap-1.5">
+                      <CalendarDays size={13} color="#9ca3af" />
+                      <Text className="text-xs text-muted-foreground">
+                        {formatDate(item.TneStartDate)}
+                      </Text>
+                    </View>
+                    {item.TneLocation && (
+                      <View className="flex-row items-center gap-1.5">
+                        <MapPin size={13} color="#9ca3af" />
+                        <Text className="text-xs text-muted-foreground">
+                          {item.TneLocation}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+
+                  {/* Sesiones con encuesta por sesión */}
+                  {item.sessions.length > 0 && (
+                    <View className="mt-3 gap-1.5 rounded-xl bg-muted/30 p-2.5">
+                      <Text className="text-[10px] font-bold uppercase text-muted-foreground">
+                        Sesiones ({item.sessions.length})
+                      </Text>
+                      {item.sessions.map((s, idx) => (
+                        <View
+                          key={s.TnsID ?? idx}
+                          className="flex-row items-center justify-between gap-2 border-t border-border/30 pt-1.5"
+                        >
+                          <View className="flex-1">
+                            <Text
+                              numberOfLines={1}
+                              className="text-xs font-semibold text-foreground"
+                            >
+                              #{s.TnsNumber ?? idx + 1}{" "}
+                              {s.TnsTitle || s.TnsTopicName || "Sesión"}
+                            </Text>
+                            <Text className="text-[10px] text-muted-foreground">
+                              {formatDate(s.TnsStartDateTime)}
+                            </Text>
+                          </View>
+                          {isConfirmed && s.TnsID && (
+                            <Pressable
+                              disabled={s.TnsHasSurvey}
+                              onPress={() =>
+                                setSurveyTarget({
+                                  tnpId: item.TnpID,
+                                  tnsId: s.TnsID,
+                                  title:
+                                    s.TnsTitle ||
+                                    s.TnsTopicName ||
+                                    item.TneName,
+                                  instructorName:
+                                    s.TsiInstructorName ||
+                                    item.TsiInstructorName,
+                                })
+                              }
+                              className={`flex-row items-center gap-1 rounded-lg px-2.5 py-1.5 ${
+                                s.TnsHasSurvey
+                                  ? "bg-emerald-500/15"
+                                  : "bg-blue-600/20"
+                              }`}
+                            >
+                              {s.TnsHasSurvey ? (
+                                <CheckCircle2 size={12} color="#10b981" />
+                              ) : (
+                                <ClipboardList size={12} color="#60a5fa" />
+                              )}
+                              <Text
+                                className={`text-[10px] font-bold ${
+                                  s.TnsHasSurvey
+                                    ? "text-emerald-400"
+                                    : "text-blue-400"
+                                }`}
+                              >
+                                {s.TnsHasSurvey ? "Encuesta ✓" : "Encuesta"}
+                              </Text>
+                            </Pressable>
+                          )}
+                        </View>
+                      ))}
+                    </View>
+                  )}
+
+                  {/* Footer buttons */}
+                  <View className="mt-3 flex-row flex-wrap justify-end gap-2">
+                    <Pressable
+                      onPress={() =>
+                        void openSessionMaterials(item, firstSession ?? undefined)
+                      }
+                      className="flex-row items-center gap-1 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2"
+                    >
+                      <ExternalLink size={13} color="#f59e0b" />
+                      <Text className="text-xs font-semibold text-amber-400">
+                        Material
+                      </Text>
+                    </Pressable>
+
+                    {isConfirmed && (
+                      <Pressable
+                        onPress={() => setCertificateInvitation(item)}
+                        className="flex-row items-center gap-1 rounded-xl bg-amber-500 px-3 py-2"
+                      >
+                        <Award size={13} color="#ffffff" />
+                        <Text className="text-xs font-bold text-white">
+                          Certificado
+                        </Text>
+                      </Pressable>
+                    )}
+
+                    <Pressable
+                      onPress={() => setDetailInvitation(item)}
+                      className="rounded-xl bg-muted px-3 py-2"
+                    >
+                      <Text className="text-xs font-semibold text-foreground">
+                        Ver Detalles y Flyer
+                      </Text>
+                    </Pressable>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        )}
       </ScrollView>
 
-      <Modal visible={declineItem !== null} transparent animationType="slide" onRequestClose={() => setDeclineItem(null)}>
-        <View className="flex-1 justify-end bg-black/40">
-          <View className="gap-3 rounded-t-3xl bg-background p-5 pb-10">
-            <Text className="text-lg font-poppins-semibold text-foreground">Declinar invitación</Text>
-            <TextInput value={reason} onChangeText={setReason} placeholder="Motivo" maxLength={200} className="rounded-xl border border-border px-4 py-3 text-foreground" />
-            <TextInput value={comment} onChangeText={setComment} placeholder="Comentario (opcional)" maxLength={1000} multiline className="min-h-24 rounded-xl border border-border px-4 py-3 text-foreground" />
-            <Pressable disabled={!reason.trim() || busy} onPress={() => void saveDecline()} className="items-center rounded-xl py-3" style={{ backgroundColor: primaryColor }}><Text className="font-poppins-semibold text-white">Enviar respuesta</Text></Pressable>
-            <Pressable onPress={() => setDeclineItem(null)} className="items-center rounded-xl py-3"><Text className="text-foreground">Cancelar</Text></Pressable>
-          </View>
-        </View>
-      </Modal>
+      {/* Modales */}
+      <TrainingInvitationModal
+        invitation={detailInvitation}
+        visible={!!detailInvitation}
+        onClose={() => setDetailInvitation(null)}
+        onUpdated={() => void load(true)}
+      />
 
-      <Modal visible={surveyItem !== null} transparent animationType="slide" onRequestClose={() => setSurveyItem(null)}>
-        <View className="flex-1 justify-end bg-black/40">
-          <ScrollView className="max-h-[88%] rounded-t-3xl bg-background p-5" contentContainerStyle={{ gap: 12, paddingBottom: 24 }}>
-            <Text className="text-lg font-poppins-semibold text-foreground">Encuesta de capacitación</Text>
-            {([
-              ["TnvObjectivesMet", "Se cumplieron los objetivos"],
-              ["TnvExamplesWereUseful", "Los ejemplos fueron útiles"],
-              ["TnvTopicsWereCovered", "Se cubrieron los temas previstos"],
-              ["TnvUsefulForWork", "Es útil para mi trabajo"],
-              ["TnvTimeWasSufficient", "El tiempo fue suficiente"],
-            ] as const).map(([key, label]) => (
-              <View key={key} className="flex-row items-center justify-between rounded-xl bg-card px-4 py-3">
-                <Text className="flex-1 pr-4 text-sm text-foreground">{label}</Text>
-                <Switch value={survey[key]} onValueChange={(value) => setSurvey((current) => ({ ...current, [key]: value }))} trackColor={{ true: primaryColor }} />
-              </View>
-            ))}
-            <Pressable disabled={busy} onPress={() => void saveSurvey()} className="items-center rounded-xl py-3" style={{ backgroundColor: primaryColor }}><Text className="font-poppins-semibold text-white">Enviar encuesta</Text></Pressable>
-            <Pressable onPress={() => setSurveyItem(null)} className="items-center rounded-xl py-3"><Text className="text-foreground">Cancelar</Text></Pressable>
-          </ScrollView>
-        </View>
-      </Modal>
+      {surveyTarget && (
+        <SessionSurveyModal
+          visible={!!surveyTarget}
+          tnpId={surveyTarget.tnpId}
+          tnsId={surveyTarget.tnsId}
+          title={surveyTarget.title}
+          instructorName={surveyTarget.instructorName}
+          onClose={() => setSurveyTarget(null)}
+          onSubmitted={() => void load(true)}
+        />
+      )}
 
-      <Modal visible={preview !== null} transparent animationType="fade" onRequestClose={() => setPreview(null)}>
-        <View className="flex-1 items-center justify-center bg-black/90 p-4">
-          <Pressable onPress={() => setPreview(null)} className="absolute right-5 top-12 rounded-full bg-white/20 px-4 py-2"><Text className="text-white">Cerrar</Text></Pressable>
-          {preview?.mimeType.startsWith("image/") ? <Image source={{ uri: preview.uri }} resizeMode="contain" className="h-[80%] w-full" /> : (
-            <View className="mt-10 items-center gap-4 rounded-2xl bg-background p-5">
-              <FileText size={32} color={primaryColor} />
-              <Text className="text-center text-sm text-foreground">El archivo se descargó desde Nova. Ábrelo desde el navegador del dispositivo.</Text>
-              <Pressable onPress={() => { if (preview) void Linking.openURL(preview.uri); }} className="rounded-xl px-4 py-3" style={{ backgroundColor: primaryColor }}><Text className="text-white">Abrir archivo</Text></Pressable>
+      <TrainingCertificateModal
+        invitation={certificateInvitation}
+        visible={!!certificateInvitation}
+        onClose={() => setCertificateInvitation(null)}
+      />
+
+      {/* Modal Materiales y Grabación */}
+      <Modal
+        visible={!!materialsModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMaterialsModal(null)}
+      >
+        <View className="flex-1 items-center justify-center bg-black/75 px-4">
+          <View className="w-full max-w-md rounded-2xl border border-border bg-card p-4">
+            <Text className="text-base font-bold text-foreground">
+              Materiales y Grabación
+            </Text>
+            <Text className="mt-0.5 text-xs text-muted-foreground">
+              {materialsModal?.title}
+            </Text>
+
+            <View className="mt-4 gap-2">
+              {materialsModal?.recordingUrl && (
+                <Pressable
+                  onPress={() =>
+                    void Linking.openURL(materialsModal.recordingUrl!)
+                  }
+                  className="flex-row items-center justify-between rounded-xl border border-blue-500/40 bg-blue-500/10 px-3 py-3"
+                >
+                  <View className="flex-row items-center gap-2">
+                    <Video size={16} color="#60a5fa" />
+                    <Text className="text-xs font-bold text-blue-400">
+                      Ver grabación de la sesión
+                    </Text>
+                  </View>
+                  <ExternalLink size={14} color="#60a5fa" />
+                </Pressable>
+              )}
+
+              {materialsModal?.links.map((link) => (
+                <Pressable
+                  key={link.TslID}
+                  onPress={() => void Linking.openURL(link.TslUrl)}
+                  className="flex-row items-center justify-between rounded-xl border border-border bg-muted/40 px-3 py-3"
+                >
+                  <Text className="flex-1 text-xs font-semibold text-foreground">
+                    {link.TslTitle}
+                  </Text>
+                  <ExternalLink size={14} color="#9ca3af" />
+                </Pressable>
+              ))}
             </View>
-          )}
+
+            <Pressable
+              onPress={() => setMaterialsModal(null)}
+              className="mt-4 items-center rounded-xl bg-muted py-2.5"
+            >
+              <Text className="text-xs font-semibold text-foreground">
+                Cerrar
+              </Text>
+            </Pressable>
+          </View>
         </View>
       </Modal>
     </SafeAreaView>

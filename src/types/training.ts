@@ -5,21 +5,45 @@ export const TRAINING_STATUS = {
   CANCELLED: 4,
 } as const;
 
-export type TrainingStatus = (typeof TRAINING_STATUS)[keyof typeof TRAINING_STATUS];
+export type TrainingStatus =
+  (typeof TRAINING_STATUS)[keyof typeof TRAINING_STATUS];
+
+export const DECLINE_REASON_OPTIONS = [
+  "Cruce de horario / turno laboral",
+  "Descanso médico / Permiso de salud",
+  "Trabajo en campo / Comisión asignada",
+  "Motivos personales justificados",
+  "Otro motivo",
+] as const;
 
 export interface TrainingSession {
   TnsID: number | null;
+  TnsNumber: number | null;
+  TnsTitle: string | null;
   TnsTopicName: string | null;
   TnsStartDateTime: string | null;
   TnsEndDateTime: string | null;
+  TnsRecordingUrl: string | null;
   TsiInstructorName: string | null;
+  TnsHasSurvey: boolean;
+}
+
+export interface TrainingSessionLink {
+  TslID: number;
+  TnsID: number;
+  TslTitle: string;
+  TslUrl: string;
+  TslType: number;
 }
 
 export interface TrainingInvitation {
   TnpID: number;
   TneID: number;
   TneName: string;
+  TneDescription: string | null;
   TneEventTypeName: string | null;
+  TneModalityName: string | null;
+  TneStatus: number;
   TnpRegistrationStatus: number;
   TnpConfirmedAt: string | null;
   TnpDeclineReason: string | null;
@@ -33,6 +57,11 @@ export interface TrainingInvitation {
   TneVirtualLink: string | null;
   TnpHasSurvey: boolean;
   TnpCertificateFilID: number | null;
+  TnpPersonName: string | null;
+  TnpDocumentNumber: string | null;
+  TnpAreaName: string | null;
+  TnpPositionName: string | null;
+  TneTotalHours: number;
   sessions: TrainingSession[];
 }
 
@@ -62,6 +91,7 @@ export interface TrainingEventFile {
 
 export interface TrainingSurveyAnswers {
   TnpID: number;
+  TnsID: number | null;
   TnvObjectivesMet: boolean;
   TnvExamplesWereUseful: boolean;
   TnvTopicsWereCovered: boolean;
