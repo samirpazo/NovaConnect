@@ -1,7 +1,10 @@
 import { api } from "@/lib/axios";
 import {
+  CertificateSigners,
   TrainingAttendance,
   TrainingEventFile,
+  TrainingExamAttemptResult,
+  TrainingExamQuestion,
   TrainingFilePreview,
   TrainingInvitation,
   TrainingSessionLink,
@@ -38,6 +41,9 @@ interface RawInvitation {
   TneVirtualLink?: string | null;
   TnpHasSurvey?: boolean | null;
   TnsHasSurvey?: boolean | null;
+  TnsHasExam?: boolean | null;
+  TnsExamScore?: number | null;
+  TnsExamPassed?: boolean | null;
   TnpCertificateFilID?: number | null;
   TnpCertificateIssuedAt?: string | null;
   TnpVerificationCode?: string | null;
@@ -207,6 +213,12 @@ function groupInvitations(rows: RawInvitation[]): TrainingInvitation[] {
       TsiInstructorName: instructorName,
       instructors: instructorName ? [instructorName] : [],
       TnsHasSurvey: toBoolean(row.TnsHasSurvey),
+      TnsHasExam: toBoolean(row.TnsHasExam),
+      TnsExamScore: toNumberOrNull(row.TnsExamScore),
+      TnsExamPassed:
+        row.TnsExamPassed === null || row.TnsExamPassed === undefined
+          ? null
+          : toBoolean(row.TnsExamPassed),
     });
   }
 
@@ -402,5 +414,65 @@ export const trainingService = {
     const base64 = toBase64(bytes);
     const uri = `data:${mimeType};base64,${base64}`;
     return { uri, mimeType, isImage };
+  },
+
+  async getSessionExamQuestions(
+    sessionId: number,
+  ): Promise<TrainingExamQuestion[]> {
+    const { data } = await api.get(
+      `/MpwTrainingExamQuestion/ForSession/${sessionId}`,
+    );
+    const rows =
+      readEnvelope<Record<string, unknown>[] | null>(
+        data,
+        "No se pudieron cargar las preguntas de evaluación.",
+      ) ?? [];
+    return rows.map((r) => {
+      let options: string[] = [];
+      try {
+        const parsed = JSON.parse(String(r.TeqOptionsJson ?? "[]"));
+        if (Array.isArray(parsed)) options = parsed.map((v) => String(v ?? ""));
+      } catch {
+        options = [];
+      }
+      return {
+        TeqID: toNumberOrNull(r.TeqID) ?? 0,
+        TnsID: toNumberOrNull(r.TnsID) ?? sessionId,
+        TeqQuestion: toStringOrNull(r.TeqQuestion) ?? "",
+        options,
+        TeqPoints: toNumberOrNull(r.TeqPoints) ?? 1,
+        TeqOrder: toNumberOrNull(r.TeqOrder) ?? 1,
+      };
+    });
+  },
+
+  async submitSessionExam(
+    tnsId: number,
+    tnpId: number,
+    answers: Record<number, number>,
+  ): Promise<TrainingExamAttemptResult> {
+    const { data } = await api.post("/MpwTrainingExamAttempt/Submit", {
+      TnsID: tnsId,
+      TnpID: tnpId,
+      Answers: answers,
+    });
+    const res = readEnvelope<Record<string, unknown>>(
+      data,
+      "No se pudo enviar la evaluación.",
+    );
+    return {
+      TeaID: toNumberOrNull(res.TeaID) ?? 0,
+      TeaScore: toNumberOrNull(res.TeaScore) ?? 0,
+      TeaMaxScore: toNumberOrNull(res.TeaMaxScore) ?? 20,
+      TeaPassed: toBoolean(res.TeaPassed),
+    };
+  },
+
+  async getCertificateSigners(): Promise<CertificateSigners> {
+    const { data } = await api.get("/MpwTrainingParticipant/CertificateSigners");
+    return readEnvelope<CertificateSigners>(
+      data,
+      "No se pudieron cargar los firmantes.",
+    );
   },
 };

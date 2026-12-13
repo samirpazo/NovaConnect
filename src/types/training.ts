@@ -27,6 +27,30 @@ export interface TrainingSession {
   TsiInstructorName: string | null;
   instructors: string[];
   TnsHasSurvey: boolean;
+  TnsHasExam: boolean;
+  TnsExamScore: number | null;
+  TnsExamPassed: boolean | null;
+}
+
+export interface TrainingExamQuestion {
+  TeqID: number;
+  TnsID: number;
+  TeqQuestion: string;
+  options: string[];
+  TeqPoints: number;
+  TeqOrder: number;
+}
+
+export interface TrainingExamAttemptResult {
+  TeaID: number;
+  TeaScore: number;
+  TeaMaxScore: number;
+  TeaPassed: boolean;
+}
+
+export interface CertificateSigners {
+  Signer1: { Name: string; Title: string; FilID: number | null };
+  Signer2: { Name: string; Title: string; FilID: number | null };
 }
 
 export interface TrainingSessionLink {

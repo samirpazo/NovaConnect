@@ -1,7 +1,8 @@
 import { Text } from "@/components/ui/text";
-import { TrainingInvitation } from "@/types/training";
+import { trainingService } from "@/services/trainingService";
+import { CertificateSigners, TrainingInvitation } from "@/types/training";
 import { Award, Share2, ShieldCheck, X } from "lucide-react-native";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, Share, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 
@@ -16,6 +17,16 @@ export function TrainingCertificateModal({
   visible,
   onClose,
 }: Props) {
+  const [signers, setSigners] = useState<CertificateSigners | null>(null);
+
+  useEffect(() => {
+    if (!visible) return;
+    void trainingService
+      .getCertificateSigners()
+      .then(setSigners)
+      .catch(() => {});
+  }, [visible]);
+
   if (!invitation) return null;
 
   const instructorLabel =
@@ -177,24 +188,27 @@ export function TrainingCertificateModal({
                 </View>
 
                 <View className="mt-4 flex-row justify-between gap-4 border-t border-zinc-200 pt-3">
-                  {!!instructorLabel && (
-                    <View className="flex-1 items-center">
-                      <Text
-                        numberOfLines={1}
-                        className="text-[11px] font-bold text-zinc-900"
-                      >
-                        {instructorLabel}
-                      </Text>
-                      <Text className="text-[10px] text-zinc-500">
-                        Capacitador / Facilitador
-                      </Text>
-                    </View>
-                  )}
                   <View className="flex-1 items-center">
-                    <Text className="text-[11px] font-bold text-zinc-900">
-                      Jefatura SST / RRHH
+                    <Text
+                      numberOfLines={1}
+                      className="text-[11px] font-bold text-zinc-900"
+                    >
+                      {signers?.Signer1.Name || instructorLabel || "Jefatura RR.HH."}
                     </Text>
-                    <Text className="text-[10px] text-zinc-500">NovaCore</Text>
+                    <Text className="text-[10px] text-zinc-500">
+                      {signers?.Signer1.Title || "Recursos Humanos"}
+                    </Text>
+                  </View>
+                  <View className="flex-1 items-center">
+                    <Text
+                      numberOfLines={1}
+                      className="text-[11px] font-bold text-zinc-900"
+                    >
+                      {signers?.Signer2.Name || "Responsable SST"}
+                    </Text>
+                    <Text className="text-[10px] text-zinc-500">
+                      {signers?.Signer2.Title || "Seguridad y Salud"}
+                    </Text>
                   </View>
                 </View>
 

@@ -1,3 +1,4 @@
+import { SessionExamModal } from "@/components/training/SessionExamModal";
 import { SessionSurveyModal } from "@/components/training/SessionSurveyModal";
 import { TrainingCertificateModal } from "@/components/training/TrainingCertificateModal";
 import { TrainingInvitationModal } from "@/components/training/TrainingInvitationModal";
@@ -77,6 +78,11 @@ export default function TrainingsScreen() {
     tnsId: number | null;
     title: string;
     instructorName: string | null;
+  } | null>(null);
+  const [examTarget, setExamTarget] = useState<{
+    tnpId: number;
+    tnsId: number;
+    title: string;
   } | null>(null);
 
   const [materialsModal, setMaterialsModal] = useState<{
@@ -436,47 +442,88 @@ export default function TrainingsScreen() {
                                   )}
                                 </View>
                                 {isConfirmed && s.TnsID && (
-                                  <Pressable
-                                    disabled={s.TnsHasSurvey}
-                                    onPress={() =>
-                                      setSurveyTarget({
-                                        tnpId: item.TnpID,
-                                        tnsId: s.TnsID,
-                                        title:
-                                          s.TnsTitle ||
-                                          s.TnsTopicName ||
-                                          item.TneName,
-                                        instructorName:
-                                          sessionInstructors.join(", ") ||
-                                          item.TsiInstructorName,
-                                      })
-                                    }
-                                    className={`flex-row items-center gap-1 rounded-lg px-2.5 py-1.5 ${
-                                      s.TnsHasSurvey
-                                        ? "bg-emerald-500/15"
-                                        : "bg-muted"
-                                    }`}
-                                  >
-                                    {s.TnsHasSurvey ? (
-                                      <CheckCircle2 size={12} color="#10b981" />
-                                    ) : (
-                                      <ClipboardList
-                                        size={12}
-                                        color="#60a5fa"
-                                      />
+                                  <View className="flex-row flex-wrap items-center justify-end gap-1.5">
+                                    {s.TnsHasExam && (
+                                      <Pressable
+                                        disabled={s.TnsExamScore !== null}
+                                        onPress={() =>
+                                          setExamTarget({
+                                            tnpId: item.TnpID,
+                                            tnsId: s.TnsID!,
+                                            title:
+                                              s.TnsTitle ||
+                                              s.TnsTopicName ||
+                                              item.TneName,
+                                          })
+                                        }
+                                        className={`flex-row items-center gap-1 rounded-lg px-2.5 py-1.5 ${
+                                          s.TnsExamScore !== null
+                                            ? s.TnsExamPassed
+                                              ? "bg-emerald-500/15"
+                                              : "bg-rose-500/15"
+                                            : "bg-primary/15"
+                                        }`}
+                                      >
+                                        <Text
+                                          className={`text-[10px] font-bold ${
+                                            s.TnsExamScore !== null
+                                              ? s.TnsExamPassed
+                                                ? "text-emerald-400"
+                                                : "text-rose-400"
+                                              : "text-primary"
+                                          }`}
+                                        >
+                                          {s.TnsExamScore !== null
+                                            ? `Nota: ${Number(s.TnsExamScore).toFixed(1)}/20`
+                                            : "Evaluación"}
+                                        </Text>
+                                      </Pressable>
                                     )}
-                                    <Text
-                                      className={`text-[10px] font-bold ${
+                                    <Pressable
+                                      disabled={s.TnsHasSurvey}
+                                      onPress={() =>
+                                        setSurveyTarget({
+                                          tnpId: item.TnpID,
+                                          tnsId: s.TnsID,
+                                          title:
+                                            s.TnsTitle ||
+                                            s.TnsTopicName ||
+                                            item.TneName,
+                                          instructorName:
+                                            sessionInstructors.join(", ") ||
+                                            item.TsiInstructorName,
+                                        })
+                                      }
+                                      className={`flex-row items-center gap-1 rounded-lg px-2.5 py-1.5 ${
                                         s.TnsHasSurvey
-                                          ? "text-emerald-400"
-                                          : "text-foreground"
+                                          ? "bg-emerald-500/15"
+                                          : "bg-muted"
                                       }`}
                                     >
-                                      {s.TnsHasSurvey
-                                        ? "Encuesta ✓"
-                                        : "Encuesta"}
-                                    </Text>
-                                  </Pressable>
+                                      {s.TnsHasSurvey ? (
+                                        <CheckCircle2
+                                          size={12}
+                                          color="#10b981"
+                                        />
+                                      ) : (
+                                        <ClipboardList
+                                          size={12}
+                                          color="#60a5fa"
+                                        />
+                                      )}
+                                      <Text
+                                        className={`text-[10px] font-bold ${
+                                          s.TnsHasSurvey
+                                            ? "text-emerald-400"
+                                            : "text-foreground"
+                                        }`}
+                                      >
+                                        {s.TnsHasSurvey
+                                          ? "Encuesta ✓"
+                                          : "Encuesta"}
+                                      </Text>
+                                    </Pressable>
+                                  </View>
                                 )}
                               </View>
                             );
@@ -613,6 +660,14 @@ export default function TrainingsScreen() {
           </View>
         </View>
       </Modal>
+      <SessionExamModal
+        visible={!!examTarget}
+        tnsId={examTarget?.tnsId ?? null}
+        tnpId={examTarget?.tnpId ?? null}
+        title={examTarget?.title ?? ""}
+        onClose={() => setExamTarget(null)}
+        onSubmitted={() => void load(true)}
+      />
     </SafeAreaView>
   );
 }
