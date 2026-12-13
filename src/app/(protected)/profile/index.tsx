@@ -126,13 +126,13 @@ export default function ProfileScreen() {
           {bannerTraining && (
             <Pressable
               onPress={() => setPendingPopup(bannerTraining)}
-              className="flex-row items-center gap-3 rounded-2xl border border-blue-500/40 bg-blue-600/10 px-4 py-3 active:opacity-80"
+              className="flex-row items-center gap-3 rounded-2xl border border-border/50 bg-card px-4 py-3 shadow-sm active:opacity-80"
             >
-              <View className="rounded-xl bg-blue-600 p-2">
-                <GraduationCap size={18} color="#ffffff" />
+              <View className="rounded-xl bg-blue-500/15 p-2">
+                <GraduationCap size={18} color="#3b82f6" />
               </View>
               <View className="flex-1">
-                <Text className="text-[10px] font-bold uppercase text-blue-400">
+                <Text className="text-[10px] font-bold uppercase text-muted-foreground">
                   {bannerTraining.TnpRegistrationStatus ===
                   TRAINING_STATUS.PENDING
                     ? "INVITACIÓN PENDIENTE"
@@ -145,7 +145,7 @@ export default function ProfileScreen() {
                   {bannerTraining.TneName}
                 </Text>
               </View>
-              <ChevronRight size={16} color="#60a5fa" />
+              <ChevronRight size={16} color="#9ca3af" />
             </Pressable>
           )}
 
@@ -164,13 +164,6 @@ export default function ProfileScreen() {
               qrValue={user?.PrsDocumentNumber}
               primaryColor={primaryColor}
               actions={[
-                {
-                  key: "trainings",
-                  label: "Capacitaciones",
-                  description: "Eventos, encuestas y constancias",
-                  icon: GraduationCap,
-                  onPress: () => router.push("/(protected)/home/trainings"),
-                },
                 {
                   key: "help",
                   label: "Centro de Ayuda",

@@ -28,7 +28,7 @@ export default function HomeLayout() {
         headerBackTitle: "",
       }}
     >
-      <Stack.Screen name="trainings" options={{ title: "Capacitaciones" }} />
+      <Stack.Screen name="trainings" options={{ headerShown: false }} />
     </Stack>
   );
 }

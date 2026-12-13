@@ -39,6 +39,7 @@ interface RawInvitation {
   TnpHasSurvey?: boolean | null;
   TnsHasSurvey?: boolean | null;
   TnpCertificateFilID?: number | null;
+  TnpCertificateIssuedAt?: string | null;
   TnpPersonName?: string | null;
   TnpDocumentNumber?: string | null;
   TnpAreaName?: string | null;
@@ -108,7 +109,7 @@ function normalizeInvitation(row: RawInvitation): TrainingInvitation {
   return {
     TnpID: toNumberOrNull(row.TnpID) ?? 0,
     TneID: toNumberOrNull(row.TneID) ?? 0,
-    TneName: toStringOrNull(row.TneName) ?? "Capacitación",
+    TneName: toStringOrNull(row.TneName) ?? "",
     TneDescription: toStringOrNull(row.TneDescription),
     TneEventTypeName: toStringOrNull(row.TneEventTypeName),
     TneModalityName: toStringOrNull(row.TneModalityName),
@@ -126,6 +127,7 @@ function normalizeInvitation(row: RawInvitation): TrainingInvitation {
     TneVirtualLink: toStringOrNull(row.TneVirtualLink),
     TnpHasSurvey: toBoolean(row.TnpHasSurvey),
     TnpCertificateFilID: toNumberOrNull(row.TnpCertificateFilID),
+    TnpCertificateIssuedAt: toStringOrNull(row.TnpCertificateIssuedAt),
     TnpPersonName: toStringOrNull(row.TnpPersonName),
     TnpDocumentNumber: toStringOrNull(row.TnpDocumentNumber),
     TnpAreaName: toStringOrNull(row.TnpAreaName),
@@ -160,6 +162,9 @@ function groupInvitations(rows: RawInvitation[]): TrainingInvitation[] {
     if (current.TnpCertificateFilID === null) {
       current.TnpCertificateFilID = invitation.TnpCertificateFilID;
     }
+    if (current.TnpCertificateIssuedAt === null) {
+      current.TnpCertificateIssuedAt = invitation.TnpCertificateIssuedAt;
+    }
     if (current.TneVirtualLink === null) {
       current.TneVirtualLink = invitation.TneVirtualLink;
     }
@@ -169,8 +174,22 @@ function groupInvitations(rows: RawInvitation[]): TrainingInvitation[] {
     const invitation = grouped.get(toNumberOrNull(row.TnpID) ?? 0);
     const sessionId = toNumberOrNull(row.TnsID);
     if (!invitation || sessionId === null) continue;
-    if (invitation.sessions.some((session) => session.TnsID === sessionId))
+    const instructorName = toStringOrNull(row.TsiInstructorName);
+    const existingSession = invitation.sessions.find(
+      (session) => session.TnsID === sessionId,
+    );
+    if (existingSession) {
+      if (
+        instructorName &&
+        !existingSession.instructors.includes(instructorName)
+      ) {
+        existingSession.instructors.push(instructorName);
+      }
+      if (!existingSession.TsiInstructorName && instructorName) {
+        existingSession.TsiInstructorName = instructorName;
+      }
       continue;
+    }
 
     invitation.sessions.push({
       TnsID: sessionId,
@@ -180,7 +199,8 @@ function groupInvitations(rows: RawInvitation[]): TrainingInvitation[] {
       TnsStartDateTime: toStringOrNull(row.TnsStartDateTime),
       TnsEndDateTime: toStringOrNull(row.TnsEndDateTime),
       TnsRecordingUrl: toStringOrNull(row.TnsRecordingUrl),
-      TsiInstructorName: toStringOrNull(row.TsiInstructorName),
+      TsiInstructorName: instructorName,
+      instructors: instructorName ? [instructorName] : [],
       TnsHasSurvey: toBoolean(row.TnsHasSurvey),
     });
   }
@@ -208,7 +228,7 @@ function normalizeAttendance(row: Record<string, unknown>): TrainingAttendance {
     TnaAttended: toBoolean(row.TnaAttended),
     TnaCheckInAt: toStringOrNull(row.TnaCheckInAt),
     TnaNotes: toStringOrNull(row.TnaNotes),
-    TneName: toStringOrNull(row.TneName) ?? "Capacitación",
+    TneName: toStringOrNull(row.TneName) ?? "",
     TnsStartDateTime: toStringOrNull(row.TnsStartDateTime),
     TnsEndDateTime: toStringOrNull(row.TnsEndDateTime),
     TnpPersonName: toStringOrNull(row.TnpPersonName),
@@ -330,7 +350,7 @@ export const trainingService = {
     return rows.map((r) => ({
       TslID: toNumberOrNull(r.TslID) ?? 0,
       TnsID: toNumberOrNull(r.TnsID) ?? 0,
-      TslTitle: toStringOrNull(r.TslTitle) ?? "Material",
+      TslTitle: toStringOrNull(r.TslTitle) ?? "",
       TslUrl: toStringOrNull(r.TslUrl) ?? "",
       TslType: toNumberOrNull(r.TslType) ?? 1,
     }));

@@ -5,7 +5,8 @@ import { useState, useEffect } from "react";
 import { DateTime } from "luxon";
 import { dinMenuProgramService } from "@/services/dinMenuProgramService";
 import { DinMenuProgramDetailCe } from "@/types/dining";
-import { Utensils, Star } from "lucide-react-native";
+import { Href, router } from "expo-router";
+import { ArrowLeft, Utensils, Star } from "lucide-react-native";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { AlertHelper } from "@/lib/alert";
 import { dinMenuRatingService } from "@/services/dinMenuRatingService";
@@ -90,23 +91,35 @@ export default function DiningScreen() {
   };
 
   return (
-    <View className="flex-1 bg-background px-6 pt-4">
+    <View className="flex-1 bg-background">
+      {/* Header */}
+      <View className="flex-row items-center gap-3 border-b border-border/50 px-4 py-3">
+        <Pressable
+          onPress={() => router.push("/(protected)/more" as Href)}
+          className="rounded-lg bg-muted/50 p-2"
+        >
+          <ArrowLeft size={18} color="#9ca3af" />
+        </Pressable>
+        <Text className="text-lg font-bold text-foreground">Comedor</Text>
+      </View>
+
+      <View className="flex-1 px-6 pt-4">
       
       {/* Selector Hoy / Mañana */}
-      <View className="flex-row mx-auto bg-card rounded-full border border-border mb-4 overflow-hidden">
+      <View className="flex-row mx-auto bg-card rounded-full border border-border mb-4 p-1 overflow-hidden">
         <Pressable 
           onPress={() => setSelectedDay("Hoy")}
-          className={`px-6 py-1.5 transition-all ${selectedDay === "Hoy" ? "bg-primary/20" : "bg-transparent"}`}
+          className={`px-6 py-1.5 rounded-full transition-all ${selectedDay === "Hoy" ? "bg-primary" : "bg-transparent"}`}
         >
-          <Text className={`font-poppins-semibold text-sm ${selectedDay === "Hoy" ? "text-primary" : "text-muted-foreground"}`}>
+          <Text className={`font-poppins-semibold text-sm ${selectedDay === "Hoy" ? "text-primary-foreground" : "text-muted-foreground"}`}>
             Hoy
           </Text>
         </Pressable>
         <Pressable 
           onPress={() => setSelectedDay("Mañana")}
-          className={`px-6 py-1.5 transition-all ${selectedDay === "Mañana" ? "bg-primary/20" : "bg-transparent"}`}
+          className={`px-6 py-1.5 rounded-full transition-all ${selectedDay === "Mañana" ? "bg-primary" : "bg-transparent"}`}
         >
-          <Text className={`font-poppins-semibold text-sm ${selectedDay === "Mañana" ? "text-primary" : "text-muted-foreground"}`}>
+          <Text className={`font-poppins-semibold text-sm ${selectedDay === "Mañana" ? "text-primary-foreground" : "text-muted-foreground"}`}>
             Mañana
           </Text>
         </Pressable>
@@ -120,7 +133,7 @@ export default function DiningScreen() {
         {isLoading ? (
           <View className="pb-10">
             {[1, 2, 3].map((i) => (
-              <View key={i} className="mb-3 bg-card p-3.5 rounded-2xl border-l-4 border-l-muted/40 border-y border-r border-border shadow-sm">
+              <View key={i} className="mb-3 bg-card p-3.5 rounded-2xl border border-border/50 shadow-sm">
                 <View className="flex-row justify-between items-center mb-1">
                   <Skeleton className="h-4 rounded w-20" />
                   <Skeleton className="h-3 rounded w-16" />
@@ -140,16 +153,12 @@ export default function DiningScreen() {
         ) : (
           <View className="pb-10">
             {details.map(detail => {
-              const title = detail.MsvName?.toUpperCase() || "MENÚ";
-              const badgeText = detail.MtpName?.toUpperCase() || "NORMAL";
-              
-              const customStyle = detail.MtpColor ? { borderLeftColor: detail.MtpColor } : {};
-              const badgeStyle = detail.MtpColor ? { backgroundColor: `${detail.MtpColor}33` } : {};
+              const title = detail.MsvName?.toUpperCase() ?? "";
+              const badgeText = detail.MtpName?.toUpperCase() ?? "";
+              const badgeStyle = detail.MtpColor ? { backgroundColor: `${detail.MtpColor}24` } : {};
               const badgeTextStyle = detail.MtpColor ? { color: detail.MtpColor } : {};
-              
-              const borderColorClass = detail.MtpColor ? '' : 'border-l-primary';
-              const badgeBgClass = detail.MtpColor ? '' : 'bg-primary/20';
-              const badgeTextClass = detail.MtpColor ? '' : 'text-primary';
+              const badgeBgClass = detail.MtpColor ? '' : 'bg-muted';
+              const badgeTextClass = detail.MtpColor ? '' : 'text-foreground';
 
               return (
                 <Pressable
@@ -164,26 +173,25 @@ export default function DiningScreen() {
                   className="mb-3"
                   style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
                 >
-                  <View 
-                    className={`bg-card p-3.5 rounded-2xl border-l-4 ${borderColorClass} border-y border-r border-border shadow-sm`}
-                    style={customStyle}
-                  >
+                  <View className="bg-card p-4 rounded-2xl border border-border/50 shadow-sm">
                     <View className="flex-row justify-between items-center mb-1">
                       <Text className="font-poppins-semibold text-sm uppercase text-foreground">
                         {title}
                       </Text>
                       <View className="items-end">
-                        <View 
-                          className={`px-2 py-[2px] rounded-md ${badgeBgClass}`}
-                          style={badgeStyle}
-                        >
-                          <Text 
-                            className={`text-[9px] font-poppins-bold tracking-wider ${badgeTextClass}`}
-                            style={badgeTextStyle}
+                        {!!badgeText && (
+                          <View
+                            className={`px-2 py-[2px] rounded-md ${badgeBgClass}`}
+                            style={badgeStyle}
                           >
-                            {badgeText}
-                          </Text>
-                        </View>
+                            <Text
+                              className={`text-[9px] font-poppins-bold tracking-wider ${badgeTextClass}`}
+                              style={badgeTextStyle}
+                            >
+                              {badgeText}
+                            </Text>
+                          </View>
+                        )}
                         {!!detail.MrtRating && detail.MrtRating > 0 && (
                           <View className="flex-row items-center mt-1">
                             <Star size={12} color="#f59e0b" fill="#f59e0b" />
@@ -219,10 +227,7 @@ export default function DiningScreen() {
             </Text>
             
             {selectedDetail && (
-              <View 
-                className={`bg-secondary p-3 rounded-xl border-l-4 mb-4 ${!selectedDetail.MtpColor ? 'border-l-primary' : ''}`}
-                style={selectedDetail.MtpColor ? { borderLeftColor: selectedDetail.MtpColor } : {}}
-              >
+              <View className="bg-secondary p-3 rounded-xl border border-border/50 mb-4">
                 <View className="flex-row justify-between items-center mb-1">
                   <Text className="font-poppins-bold text-sm uppercase text-foreground">
                     {selectedDetail.MsvName?.toUpperCase()}
@@ -296,6 +301,7 @@ export default function DiningScreen() {
           </View>
         </View>
       </Modal>
+      </View>
     </View>
   );
 }

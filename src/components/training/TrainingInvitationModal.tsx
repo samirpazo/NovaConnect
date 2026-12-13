@@ -6,7 +6,17 @@ import {
   TRAINING_STATUS,
   TrainingInvitation,
 } from "@/types/training";
-import { CalendarDays, Check, Clock, MapPin, X } from "lucide-react-native";
+import {
+  CalendarDays,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  MapPin,
+  UserCheck,
+  Users,
+  X,
+} from "lucide-react-native";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -35,7 +45,7 @@ const formatDateTime = (iso: string | null) =>
         hour: "2-digit",
         minute: "2-digit",
       })
-    : "Por confirmar";
+    : "";
 
 export function TrainingInvitationModal({
   invitation,
@@ -51,11 +61,13 @@ export function TrainingInvitationModal({
   );
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showSessions, setShowSessions] = useState(false);
 
   useEffect(() => {
     setMode("flyer");
     setSelectedReason(DECLINE_REASON_OPTIONS[0]);
     setComment("");
+    setShowSessions(false);
     if (!visible || !invitation?.TneFlyerFilID) {
       setFlyerUri(null);
       return;
@@ -138,11 +150,13 @@ export function TrainingInvitationModal({
             <>
               <View className="flex-row items-center justify-between border-b border-border/50 px-4 py-3">
                 <View className="flex-row items-center gap-2">
-                  <View className="rounded-md bg-blue-600 px-2.5 py-1">
-                    <Text className="text-[11px] font-bold uppercase text-white">
-                      {invitation.TneEventTypeName || "CAPACITACIÓN"}
-                    </Text>
-                  </View>
+                  {invitation.TneEventTypeName && (
+                    <View className="rounded-md bg-blue-600 px-2.5 py-1">
+                      <Text className="text-[11px] font-bold uppercase text-white">
+                        {invitation.TneEventTypeName}
+                      </Text>
+                    </View>
+                  )}
                   {invitation.TneModalityName && (
                     <View className="rounded-md bg-muted px-2.5 py-1">
                       <Text className="text-[11px] font-semibold text-foreground">
@@ -164,21 +178,17 @@ export function TrainingInvitationModal({
                 showsVerticalScrollIndicator={false}
               >
                 {invitation.TneConfirmationDeadline && (
-                  <View
-                    className={`mb-3 flex-row items-center gap-2 rounded-xl border px-3 py-2.5 ${
-                      deadlinePassed
-                        ? "border-rose-500/40 bg-rose-500/15"
-                        : "border-blue-500/40 bg-blue-500/15"
-                    }`}
-                  >
+                  <View className="mb-3 flex-row items-center gap-2.5 rounded-xl border border-border/60 bg-muted/35 px-3 py-2.5">
                     <Clock
                       size={16}
-                      color={deadlinePassed ? "#f43f5e" : "#3b82f6"}
+                      color={deadlinePassed ? "#f43f5e" : "#60a5fa"}
                     />
                     <View className="flex-1">
                       <Text
                         className={`text-[10px] font-bold uppercase ${
-                          deadlinePassed ? "text-rose-400" : "text-blue-400"
+                          deadlinePassed
+                            ? "text-rose-400"
+                            : "text-muted-foreground"
                         }`}
                       >
                         {deadlinePassed
@@ -193,15 +203,20 @@ export function TrainingInvitationModal({
                 )}
 
                 {loadingFlyer ? (
-                  <View className="my-4 h-56 items-center justify-center rounded-xl bg-muted/30">
+                  <View className="my-3 h-72 items-center justify-center rounded-2xl border border-border/50 bg-muted/30">
                     <ActivityIndicator />
+                    <Text className="mt-2 text-[11px] text-muted-foreground">
+                      Cargando flyer…
+                    </Text>
                   </View>
                 ) : flyerUri ? (
-                  <Image
-                    source={{ uri: flyerUri }}
-                    className="mb-3 h-72 w-full rounded-xl bg-muted/20"
-                    resizeMode="contain"
-                  />
+                  <View className="mb-4 overflow-hidden rounded-2xl border border-border/60 bg-black/20 p-1.5 shadow-md">
+                    <Image
+                      source={{ uri: flyerUri }}
+                      className="h-80 w-full rounded-xl"
+                      resizeMode="contain"
+                    />
+                  </View>
                 ) : null}
 
                 <Text className="text-lg font-bold text-foreground">
@@ -213,22 +228,83 @@ export function TrainingInvitationModal({
                   </Text>
                 )}
 
-                <View className="mt-3 gap-2 rounded-xl bg-muted/30 p-3">
-                  <View className="flex-row items-center gap-2">
-                    <CalendarDays size={15} color="#3b82f6" />
-                    <Text className="flex-1 text-xs text-foreground">
-                      {formatDateTime(invitation.TneStartDate)}
-                    </Text>
-                  </View>
+                <View className="mt-3 gap-2 rounded-xl border border-border/50 bg-muted/30 p-3">
+                  {invitation.TneStartDate && (
+                    <View className="flex-row items-center gap-2">
+                      <CalendarDays size={15} color="#9ca3af" />
+                      <Text className="flex-1 text-xs text-foreground">
+                        {formatDateTime(invitation.TneStartDate)}
+                      </Text>
+                    </View>
+                  )}
                   {invitation.TneLocation && (
                     <View className="flex-row items-center gap-2">
-                      <MapPin size={15} color="#10b981" />
+                      <MapPin size={15} color="#9ca3af" />
                       <Text className="flex-1 text-xs text-foreground">
                         {invitation.TneLocation}
                       </Text>
                     </View>
                   )}
                 </View>
+
+                {invitation.sessions.length > 0 && (
+                  <View className="mt-3 overflow-hidden rounded-xl border border-border/50 bg-muted/25">
+                    <Pressable
+                      onPress={() => setShowSessions((v) => !v)}
+                      className="flex-row items-center justify-between px-3 py-2.5 active:opacity-80"
+                    >
+                      <View className="flex-row items-center gap-2">
+                        <Users size={14} color="#9ca3af" />
+                        <Text className="text-xs font-semibold text-foreground">
+                          Sesiones y capacitadores ({invitation.sessions.length})
+                        </Text>
+                      </View>
+                      {showSessions ? (
+                        <ChevronUp size={15} color="#9ca3af" />
+                      ) : (
+                        <ChevronDown size={15} color="#9ca3af" />
+                      )}
+                    </Pressable>
+                    {showSessions && (
+                      <View className="gap-2 border-t border-border/40 px-3 py-2.5">
+                        {invitation.sessions.map((s, idx) => {
+                          const names =
+                            s.instructors.length > 0
+                              ? s.instructors
+                              : s.TsiInstructorName
+                                ? [s.TsiInstructorName]
+                                : [];
+                          return (
+                            <View
+                              key={s.TnsID ?? idx}
+                              className={
+                                idx > 0 ? "border-t border-border/30 pt-2" : ""
+                              }
+                            >
+                              <Text className="text-xs font-semibold text-foreground">
+                                #{s.TnsNumber ?? idx + 1}{" "}
+                                {s.TnsTitle || s.TnsTopicName}
+                              </Text>
+                              {s.TnsStartDateTime && (
+                                <Text className="text-[11px] text-muted-foreground">
+                                  {formatDateTime(s.TnsStartDateTime)}
+                                </Text>
+                              )}
+                              {names.length > 0 && (
+                                <View className="mt-0.5 flex-row items-center gap-1">
+                                  <UserCheck size={11} color="#9ca3af" />
+                                  <Text className="flex-1 text-[11px] text-foreground/85">
+                                    {names.join(", ")}
+                                  </Text>
+                                </View>
+                              )}
+                            </View>
+                          );
+                        })}
+                      </View>
+                    )}
+                  </View>
+                )}
               </ScrollView>
 
               <View className="border-t border-border/50 px-4 py-3">
@@ -301,8 +377,8 @@ export function TrainingInvitationModal({
                         onPress={() => setSelectedReason(option)}
                         className={`flex-row items-center gap-2.5 rounded-xl border px-3 py-3 ${
                           active
-                            ? "border-blue-500 bg-blue-600/20"
-                            : "border-border bg-muted/30"
+                            ? "border-border bg-muted/70"
+                            : "border-border/50 bg-muted/25"
                         }`}
                       >
                         <View

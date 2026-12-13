@@ -11,15 +11,20 @@ import {
   TrainingSession,
   TrainingSessionLink,
 } from "@/types/training";
-import { router } from "expo-router";
+import { Href, router } from "expo-router";
 import {
   ArrowLeft,
   Award,
   CalendarDays,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   ClipboardList,
   ExternalLink,
+  GraduationCap,
   MapPin,
+  UserCheck,
+  Users,
   Video,
 } from "lucide-react-native";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -46,7 +51,7 @@ const formatDate = (value: string | null) =>
         hour: "2-digit",
         minute: "2-digit",
       })
-    : "Fecha por confirmar";
+    : "";
 
 export default function TrainingsScreen() {
   const { primaryColor: storePrimaryColor } = usePreferenceStore();
@@ -55,6 +60,13 @@ export default function TrainingsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [tab, setTab] = useState<"upcoming" | "history">("upcoming");
+  const [expandedEvents, setExpandedEvents] = useState<Record<number, boolean>>(
+    {},
+  );
+
+  const toggleEventSessions = (tnpId: number) => {
+    setExpandedEvents((prev) => ({ ...prev, [tnpId]: !prev[tnpId] }));
+  };
 
   const [detailInvitation, setDetailInvitation] =
     useState<TrainingInvitation | null>(null);
@@ -101,18 +113,16 @@ export default function TrainingsScreen() {
     [items],
   );
 
+  const hasIssuedCertificate = (item: TrainingInvitation) =>
+    item.TnpCertificateIssuedAt != null || item.TnpCertificateFilID != null;
+
   const kpis = useMemo(
     () => ({
       total: items.length,
       confirmed: items.filter(
         (i) => i.TnpRegistrationStatus === TRAINING_STATUS.CONFIRMED,
       ).length,
-      certificates: items.filter(
-        (i) =>
-          i.TnpCertificateFilID != null ||
-          (i.TnpRegistrationStatus === TRAINING_STATUS.CONFIRMED &&
-            (eventEnd(i) < Date.now() || i.TneStatus === 3)),
-      ).length,
+      certificates: items.filter(hasIssuedCertificate).length,
     }),
     [items],
   );
@@ -150,7 +160,7 @@ export default function TrainingsScreen() {
       {/* Header */}
       <View className="flex-row items-center gap-3 border-b border-border/50 px-4 py-3">
         <Pressable
-          onPress={() => router.back()}
+          onPress={() => router.push("/(protected)/more" as Href)}
           className="rounded-lg bg-muted/50 p-2"
         >
           <ArrowLeft size={18} color="#9ca3af" />
@@ -171,27 +181,36 @@ export default function TrainingsScreen() {
       >
         {/* KPIs */}
         <View className="mb-4 flex-row gap-2.5">
-          <View className="flex-1 items-center rounded-2xl border border-border/50 bg-card py-3">
-            <Text className="text-xl font-extrabold text-blue-500">
+          <View className="flex-1 items-center rounded-2xl border border-border/50 bg-card py-3.5 shadow-sm">
+            <View className="mb-1.5 rounded-full bg-blue-500/10 p-2">
+              <GraduationCap size={16} color="#3b82f6" />
+            </View>
+            <Text className="text-xl font-extrabold text-foreground">
               {kpis.total}
             </Text>
-            <Text className="text-[11px] text-muted-foreground">
+            <Text className="text-[11px] font-medium text-muted-foreground">
               Total Eventos
             </Text>
           </View>
-          <View className="flex-1 items-center rounded-2xl border border-border/50 bg-card py-3">
-            <Text className="text-xl font-extrabold text-emerald-500">
+          <View className="flex-1 items-center rounded-2xl border border-border/50 bg-card py-3.5 shadow-sm">
+            <View className="mb-1.5 rounded-full bg-emerald-500/10 p-2">
+              <CheckCircle2 size={16} color="#10b981" />
+            </View>
+            <Text className="text-xl font-extrabold text-foreground">
               {kpis.confirmed}
             </Text>
-            <Text className="text-[11px] text-muted-foreground">
+            <Text className="text-[11px] font-medium text-muted-foreground">
               Confirmadas
             </Text>
           </View>
-          <View className="flex-1 items-center rounded-2xl border border-border/50 bg-card py-3">
-            <Text className="text-xl font-extrabold text-amber-500">
+          <View className="flex-1 items-center rounded-2xl border border-border/50 bg-card py-3.5 shadow-sm">
+            <View className="mb-1.5 rounded-full bg-amber-500/10 p-2">
+              <Award size={16} color="#f59e0b" />
+            </View>
+            <Text className="text-xl font-extrabold text-foreground">
               {kpis.certificates}
             </Text>
-            <Text className="text-[11px] text-muted-foreground">
+            <Text className="text-[11px] font-medium text-muted-foreground">
               Constancias
             </Text>
           </View>
@@ -269,20 +288,34 @@ export default function TrainingsScreen() {
                   : "bg-amber-500/20 text-amber-400";
 
               const firstSession = item.sessions[0] ?? null;
+              const isExpanded = !!expandedEvents[item.TnpID];
+              const uniqueInstructors = Array.from(
+                new Set(
+                  item.sessions.flatMap((s) =>
+                    s.instructors.length > 0
+                      ? s.instructors
+                      : s.TsiInstructorName
+                        ? [s.TsiInstructorName]
+                        : [],
+                  ),
+                ),
+              );
 
               return (
                 <View
                   key={item.TnpID}
-                  className="rounded-2xl border border-border/60 bg-card p-4 shadow-sm"
+                  className="rounded-2xl border border-border/50 bg-card p-4 shadow-sm"
                 >
                   {/* Top badges */}
                   <View className="mb-2 flex-row items-center justify-between">
                     <View className="flex-row items-center gap-1.5">
-                      <View className="rounded-md bg-blue-600 px-2 py-0.5">
-                        <Text className="text-[10px] font-bold uppercase text-white">
-                          {item.TneEventTypeName || "CAPACITACIÓN"}
-                        </Text>
-                      </View>
+                      {item.TneEventTypeName && (
+                        <View className="rounded-md bg-blue-600 px-2 py-0.5">
+                          <Text className="text-[10px] font-bold uppercase text-white">
+                            {item.TneEventTypeName}
+                          </Text>
+                        </View>
+                      )}
                       {item.TneModalityName && (
                         <View className="rounded-md bg-muted px-2 py-0.5">
                           <Text className="text-[10px] font-semibold text-foreground">
@@ -311,12 +344,14 @@ export default function TrainingsScreen() {
                   )}
 
                   <View className="mt-2.5 gap-1">
-                    <View className="flex-row items-center gap-1.5">
-                      <CalendarDays size={13} color="#9ca3af" />
-                      <Text className="text-xs text-muted-foreground">
-                        {formatDate(item.TneStartDate)}
-                      </Text>
-                    </View>
+                    {item.TneStartDate && (
+                      <View className="flex-row items-center gap-1.5">
+                        <CalendarDays size={13} color="#9ca3af" />
+                        <Text className="text-xs text-muted-foreground">
+                          {formatDate(item.TneStartDate)}
+                        </Text>
+                      </View>
+                    )}
                     {item.TneLocation && (
                       <View className="flex-row items-center gap-1.5">
                         <MapPin size={13} color="#9ca3af" />
@@ -327,69 +362,127 @@ export default function TrainingsScreen() {
                     )}
                   </View>
 
-                  {/* Sesiones con encuesta por sesión */}
+                  {/* Desplegable de sesiones y capacitadores */}
                   {item.sessions.length > 0 && (
-                    <View className="mt-3 gap-1.5 rounded-xl bg-muted/30 p-2.5">
-                      <Text className="text-[10px] font-bold uppercase text-muted-foreground">
-                        Sesiones ({item.sessions.length})
-                      </Text>
-                      {item.sessions.map((s, idx) => (
-                        <View
-                          key={s.TnsID ?? idx}
-                          className="flex-row items-center justify-between gap-2 border-t border-border/30 pt-1.5"
-                        >
+                    <View className="mt-3 overflow-hidden rounded-xl border border-border/50 bg-muted/25">
+                      <Pressable
+                        onPress={() => toggleEventSessions(item.TnpID)}
+                        className="flex-row items-center justify-between px-3 py-2.5 active:opacity-80"
+                      >
+                        <View className="flex-1 flex-row items-center gap-2 pr-2">
+                          <Users size={14} color="#9ca3af" />
                           <View className="flex-1">
-                            <Text
-                              numberOfLines={1}
-                              className="text-xs font-semibold text-foreground"
-                            >
-                              #{s.TnsNumber ?? idx + 1}{" "}
-                              {s.TnsTitle || s.TnsTopicName || "Sesión"}
+                            <Text className="text-xs font-semibold text-foreground">
+                              Sesiones y capacitadores ({item.sessions.length})
                             </Text>
-                            <Text className="text-[10px] text-muted-foreground">
-                              {formatDate(s.TnsStartDateTime)}
-                            </Text>
-                          </View>
-                          {isConfirmed && s.TnsID && (
-                            <Pressable
-                              disabled={s.TnsHasSurvey}
-                              onPress={() =>
-                                setSurveyTarget({
-                                  tnpId: item.TnpID,
-                                  tnsId: s.TnsID,
-                                  title:
-                                    s.TnsTitle ||
-                                    s.TnsTopicName ||
-                                    item.TneName,
-                                  instructorName:
-                                    s.TsiInstructorName ||
-                                    item.TsiInstructorName,
-                                })
-                              }
-                              className={`flex-row items-center gap-1 rounded-lg px-2.5 py-1.5 ${
-                                s.TnsHasSurvey
-                                  ? "bg-emerald-500/15"
-                                  : "bg-blue-600/20"
-                              }`}
-                            >
-                              {s.TnsHasSurvey ? (
-                                <CheckCircle2 size={12} color="#10b981" />
-                              ) : (
-                                <ClipboardList size={12} color="#60a5fa" />
-                              )}
+                            {uniqueInstructors.length > 0 && (
                               <Text
-                                className={`text-[10px] font-bold ${
-                                  s.TnsHasSurvey
-                                    ? "text-emerald-400"
-                                    : "text-blue-400"
+                                numberOfLines={1}
+                                className="text-[11px] text-muted-foreground"
+                              >
+                                {uniqueInstructors.join(" · ")}
+                              </Text>
+                            )}
+                          </View>
+                        </View>
+                        {isExpanded ? (
+                          <ChevronUp size={16} color="#9ca3af" />
+                        ) : (
+                          <ChevronDown size={16} color="#9ca3af" />
+                        )}
+                      </Pressable>
+
+                      {isExpanded && (
+                        <View className="gap-2 border-t border-border/40 px-3 py-2.5">
+                          {item.sessions.map((s, idx) => {
+                            const sessionInstructors =
+                              s.instructors.length > 0
+                                ? s.instructors
+                                : s.TsiInstructorName
+                                  ? [s.TsiInstructorName]
+                                  : [];
+                            return (
+                              <View
+                                key={s.TnsID ?? idx}
+                                className={`flex-row items-start justify-between gap-2 ${
+                                  idx > 0
+                                    ? "border-t border-border/30 pt-2"
+                                    : ""
                                 }`}
                               >
-                                {s.TnsHasSurvey ? "Encuesta ✓" : "Encuesta"}
-                              </Text>
-                            </Pressable>
-                          )}
+                                <View className="flex-1 gap-0.5">
+                                  <Text
+                                    numberOfLines={2}
+                                    className="text-xs font-semibold text-foreground"
+                                  >
+                                    #{s.TnsNumber ?? idx + 1}{" "}
+                                    {s.TnsTitle || s.TnsTopicName}
+                                  </Text>
+                                  {s.TnsStartDateTime && (
+                                    <Text className="text-[11px] text-muted-foreground">
+                                      {formatDate(s.TnsStartDateTime)}
+                                    </Text>
+                                  )}
+                                  {sessionInstructors.length > 0 && (
+                                    <View className="mt-0.5 flex-row items-center gap-1">
+                                      <UserCheck size={11} color="#9ca3af" />
+                                      <Text
+                                        numberOfLines={2}
+                                        className="flex-1 text-[11px] font-medium text-foreground/85"
+                                      >
+                                        {sessionInstructors.join(", ")}
+                                      </Text>
+                                    </View>
+                                  )}
+                                </View>
+                                {isConfirmed && s.TnsID && (
+                                  <Pressable
+                                    disabled={s.TnsHasSurvey}
+                                    onPress={() =>
+                                      setSurveyTarget({
+                                        tnpId: item.TnpID,
+                                        tnsId: s.TnsID,
+                                        title:
+                                          s.TnsTitle ||
+                                          s.TnsTopicName ||
+                                          item.TneName,
+                                        instructorName:
+                                          sessionInstructors.join(", ") ||
+                                          item.TsiInstructorName,
+                                      })
+                                    }
+                                    className={`flex-row items-center gap-1 rounded-lg px-2.5 py-1.5 ${
+                                      s.TnsHasSurvey
+                                        ? "bg-emerald-500/15"
+                                        : "bg-muted"
+                                    }`}
+                                  >
+                                    {s.TnsHasSurvey ? (
+                                      <CheckCircle2 size={12} color="#10b981" />
+                                    ) : (
+                                      <ClipboardList
+                                        size={12}
+                                        color="#60a5fa"
+                                      />
+                                    )}
+                                    <Text
+                                      className={`text-[10px] font-bold ${
+                                        s.TnsHasSurvey
+                                          ? "text-emerald-400"
+                                          : "text-foreground"
+                                      }`}
+                                    >
+                                      {s.TnsHasSurvey
+                                        ? "Encuesta ✓"
+                                        : "Encuesta"}
+                                    </Text>
+                                  </Pressable>
+                                )}
+                              </View>
+                            );
+                          })}
                         </View>
-                      ))}
+                      )}
                     </View>
                   )}
 
@@ -399,15 +492,15 @@ export default function TrainingsScreen() {
                       onPress={() =>
                         void openSessionMaterials(item, firstSession ?? undefined)
                       }
-                      className="flex-row items-center gap-1 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2"
+                      className="flex-row items-center gap-1 rounded-xl border border-border/60 bg-muted/40 px-3 py-2"
                     >
-                      <ExternalLink size={13} color="#f59e0b" />
-                      <Text className="text-xs font-semibold text-amber-400">
+                      <ExternalLink size={13} color="#9ca3af" />
+                      <Text className="text-xs font-semibold text-foreground">
                         Material
                       </Text>
                     </Pressable>
 
-                    {isConfirmed && (
+                    {hasIssuedCertificate(item) && (
                       <Pressable
                         onPress={() => setCertificateInvitation(item)}
                         className="flex-row items-center gap-1 rounded-xl bg-amber-500 px-3 py-2"

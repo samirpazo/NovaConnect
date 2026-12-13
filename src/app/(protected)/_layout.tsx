@@ -1,7 +1,7 @@
 import { usePreferenceStore } from "@/stores/usePreferenceStore";
 import { Image } from "expo-image";
 import { Tabs } from "expo-router";
-import { Clock, FileText, User, Utensils } from "lucide-react-native";
+import { Clock, FileText, LayoutGrid, User } from "lucide-react-native";
 import { Dimensions, Platform, Text, View } from "react-native";
 
 import { useColorScheme } from "nativewind";
@@ -135,13 +135,14 @@ export default function ProtectedLayout() {
           ),
         }}
       />
+      <Tabs.Screen name="dining" options={{ href: null }} />
       <Tabs.Screen
-        name="dining"
+        name="more"
         options={{
-          title: "Comedor",
+          title: "Más",
           tabBarIcon: ({ color, focused }) => (
             <View className="items-center justify-center h-full w-full">
-              <Utensils
+              <LayoutGrid
                 color={color}
                 size={22}
                 strokeWidth={focused ? 2.5 : 1.8}

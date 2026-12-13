@@ -25,6 +25,7 @@ export interface TrainingSession {
   TnsEndDateTime: string | null;
   TnsRecordingUrl: string | null;
   TsiInstructorName: string | null;
+  instructors: string[];
   TnsHasSurvey: boolean;
 }
 
@@ -57,6 +58,7 @@ export interface TrainingInvitation {
   TneVirtualLink: string | null;
   TnpHasSurvey: boolean;
   TnpCertificateFilID: number | null;
+  TnpCertificateIssuedAt: string | null;
   TnpPersonName: string | null;
   TnpDocumentNumber: string | null;
   TnpAreaName: string | null;
