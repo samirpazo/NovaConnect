@@ -289,7 +289,17 @@ export default function ConfigurationScreen() {
                 }}
               />
 
-              <View className="flex-row items-center gap-4 rounded-2xl border border-border/40 bg-card p-4 shadow-sm">
+              <Pressable
+                onPress={() =>
+                  AlertHelper.alert(
+                    "Cambiar PIN de acceso",
+                    "Para cambiar tu PIN de 6 dígitos de forma segura con verificación OTP a tu correo, cierra sesión y selecciona '¿Olvidaste tu PIN?' en la pantalla de inicio.",
+                  )
+                }
+                accessibilityRole="button"
+                accessibilityLabel="Cambiar contraseña y PIN"
+                className="flex-row items-center gap-4 rounded-2xl border border-border/40 bg-card p-4 shadow-sm active:opacity-80"
+              >
                 <View
                   className="h-12 w-12 items-center justify-center rounded-2xl"
                   style={{ backgroundColor: `${primaryColor}1f` }}
@@ -301,7 +311,7 @@ export default function ConfigurationScreen() {
                     Contraseña y PIN
                   </Text>
                   <Text className="mt-1.5 text-xs leading-5 font-poppins-medium text-muted-foreground">
-                    Código de acceso de 6 dígitos
+                    Código de acceso de 6 dígitos (restablecimiento por OTP)
                   </Text>
                 </View>
                 <View className="h-8 w-8 items-center justify-center rounded-full bg-secondary/60">
@@ -311,7 +321,7 @@ export default function ConfigurationScreen() {
                     className="text-muted-foreground"
                   />
                 </View>
-              </View>
+              </Pressable>
             </View>
           </View>
 

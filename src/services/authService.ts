@@ -81,10 +81,11 @@ export const authService = {
             PrsAddress: rawData.Collaborator?.PrsAddress,
             PrsAddressDni: rawData.Collaborator?.PrsAddressDni,
             PrsVerifierCode: rawData.Collaborator?.PrsVerifierCode,
-            TypeBloodGroup: rawData.Collaborator?.TypeBloodGroup,
+            // M016 / Ley 29733: datos sensibles de salud no se persisten en sesión/almacenamiento local.
+            TypeBloodGroup: undefined,
             PrsEmergencyContact: rawData.Collaborator?.PrsEmergencyContact,
             PrsEmergencyPhone: rawData.Collaborator?.PrsEmergencyPhone,
-            PrsMedicalConditions: rawData.Collaborator?.PrsMedicalConditions,
+            PrsMedicalConditions: undefined,
             PrsRuc: rawData.Collaborator?.PrsRuc,
             // MpwAgreement
             AgrID: rawData.Collaborator?.AgrID,
@@ -257,6 +258,7 @@ export const authService = {
       /* Local cleanup still runs if the session expired. */
     }
     await Promise.all([
+      offlineAuthService.clear().catch(() => {}),
       storage.removeItem("token"),
       storage.removeItem("refreshToken"),
       storage.removeItem("user"),

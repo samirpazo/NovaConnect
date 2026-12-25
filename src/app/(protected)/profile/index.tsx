@@ -18,6 +18,7 @@ import {
   Headset,
   LogOut,
   Settings,
+  ShieldCheck,
 } from "lucide-react-native";
 import * as React from "react";
 import { Pressable, ScrollView, View } from "react-native";
@@ -178,6 +179,13 @@ export default function ProfileScreen() {
                   icon: Settings,
                   onPress: () =>
                     router.push("/(protected)/profile/configuration"),
+                },
+                {
+                  key: "privacy",
+                  label: "Privacidad y datos (ARCO)",
+                  description: "Política, derechos y eliminación de cuenta",
+                  icon: ShieldCheck,
+                  onPress: () => router.push("/(protected)/profile/privacy"),
                 },
               ]}
             />

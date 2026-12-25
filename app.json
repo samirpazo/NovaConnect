@@ -69,6 +69,7 @@
       ],
       "expo-secure-store",
       "./plugins/withPodDeploymentTarget",
+      "./plugins/withAndroidSecurityHardening",
       "expo-sharing"
     ],
     "experiments": {
