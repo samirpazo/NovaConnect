@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # deploy-prod.sh — Despliegue de NovaConnect a Producción (VPS)
-# Dominio: connect.novacore-digital.tech
+# Dominio: connect.novacoreperu.com
 # Puerto interno: 127.0.0.1:3004 -> contenedor 80
 # ==============================================================================
 set -euo pipefail
@@ -55,6 +55,6 @@ echo "==> Contenedor novaconnect-web activo en 127.0.0.1:3004:80."
 REMOTE
 
 echo "==> 3. Verificando endpoint HTTPS público..."
-curl -fsSI https://connect.novacore-digital.tech/ | head -n 1 || echo "Nota: Si el DNS o SSL aún no están configurados, valida primero Nginx y Certbot."
+curl -fsSI https://connect.novacoreperu.com/ | head -n 1 || echo "Nota: Si el DNS o SSL aún no están configurados, valida primero Nginx y Certbot."
 echo "==> Despliegue de NovaConnect finalizado con éxito."
 
