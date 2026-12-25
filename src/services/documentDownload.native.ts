@@ -52,8 +52,7 @@ export async function downloadDocument(
   TEMP_DIRECTORY.create({ intermediates: true, idempotent: true });
   const uri = await fetchTo(fileId, tempFile(fileId), onProgress);
   try {
-    cacheStore.ensureDirectory();
-    await new File(uri).copy(cacheStore.fileFor(fileId), { overwrite: true });
+    await cacheStore.storeEncryptedFromUri(fileId, uri);
     await offlineDocumentsService.upsert({ fileId });
   } catch {
     // La falta de espacio offline no impide abrir el documento temporal.
@@ -62,16 +61,18 @@ export async function downloadDocument(
 }
 
 /**
- * Guarda el documento en el directorio persistente para verlo sin conexion.
- * Devuelve la ruta local del archivo guardado.
+ * Guarda el documento cifrado en el directorio persistente para verlo sin conexion.
+ * Devuelve la ruta local descifrada lista para el visor, o null si falló.
  */
 export async function cacheDocument(
   fileId: number,
   onProgress?: (received: number, total: number) => void,
 ): Promise<string | null> {
-  cacheStore.ensureDirectory();
+  TEMP_DIRECTORY.create({ intermediates: true, idempotent: true });
   try {
-    return await fetchTo(fileId, cacheStore.fileFor(fileId), onProgress);
+    const tempUri = await fetchTo(fileId, tempFile(fileId), onProgress);
+    await cacheStore.storeEncryptedFromUri(fileId, tempUri);
+    return tempUri;
   } catch {
     return null;
   }

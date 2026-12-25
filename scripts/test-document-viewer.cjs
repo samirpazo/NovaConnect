@@ -328,7 +328,7 @@ function makeCacheApi() {
       create() {}
       list() {
         return [
-          new File('doc-42.pdf'),
+          new File('doc-42.pdf.enc'),
           new File('doc-7.pdf'),
           new File('otro.pdf'),
         ];
@@ -340,7 +340,15 @@ function makeCacheApi() {
         'expo-file-system': {
           File,
           Directory,
-          Paths: { document: '/documents' },
+          Paths: { document: '/documents', cache: '/cache' },
+        },
+        'crypto-js': require('crypto-js'),
+        '@/lib/storage': {
+          storage: {
+            getItem: async () => null,
+            setItem: async () => {},
+            removeItem: async () => {},
+          },
         },
       },
       {},
