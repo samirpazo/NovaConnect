@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import {
   ChevronRight,
   GraduationCap,
+  Palmtree,
   Utensils,
 } from "lucide-react-native";
 import * as React from "react";
@@ -36,6 +37,19 @@ export default function MoreScreen() {
       badgeClass: "bg-muted",
       badgeTextClass: "text-muted-foreground",
       onPress: () => router.push("/(protected)/home/trainings"),
+    },
+    {
+      key: "vacations",
+      title: "Vacaciones",
+      description:
+        "Consulta tu saldo disponible por periodo, historial de descansos y solicita vacaciones.",
+      badge: "RR. HH.",
+      icon: Palmtree,
+      iconBgClass: "bg-amber-500/10",
+      iconColor: "#f59e0b",
+      badgeClass: "bg-muted",
+      badgeTextClass: "text-muted-foreground",
+      onPress: () => router.push("/(protected)/home/vacations" as never),
     },
     {
       key: "dining",
