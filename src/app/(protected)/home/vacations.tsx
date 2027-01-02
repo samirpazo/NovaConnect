@@ -13,10 +13,13 @@ import {
   Calendar,
   CalendarPlus,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Palmtree,
   X,
 } from "lucide-react-native";
+import { DateTime } from "luxon";
 
 import { Text } from "@/components/ui/text";
 import { Button } from "@/components/ui/button";
@@ -61,13 +64,37 @@ export default function VacationsScreen() {
   const [refreshing, setRefreshing] = React.useState(false);
 
   const [modalOpen, setModalOpen] = React.useState(false);
-  const [startDate, setStartDate] = React.useState(
-    new Date().toISOString().slice(0, 10),
+  const [startDate, setStartDate] = React.useState(() =>
+    DateTime.now().toISODate()!,
+  );
+  const [pickerOpen, setPickerOpen] = React.useState(false);
+  const [pickerMonth, setPickerMonth] = React.useState(() =>
+    DateTime.now().setLocale("es").startOf("month"),
   );
   const [days, setDays] = React.useState("7");
   const [paymentMode, setPaymentMode] = React.useState<1 | 2>(1);
   const [notes, setNotes] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
+
+  const parsedDays = parseInt(days, 10) || 0;
+  const startDt = DateTime.fromISO(startDate);
+  const endDt =
+    startDt.isValid && parsedDays > 0
+      ? startDt.plus({ days: parsedDays - 1 })
+      : null;
+  const returnDt = endDt ? endDt.plus({ days: 1 }) : null;
+
+  const pickerDays = React.useMemo(() => {
+    const start = pickerMonth.startOf("month").startOf("week");
+    const end = pickerMonth.endOf("month").endOf("week");
+    const list: DateTime[] = [];
+    let d = start;
+    while (d <= end) {
+      list.push(d);
+      d = d.plus({ days: 1 });
+    }
+    return list;
+  }, [pickerMonth]);
 
   const loadAll = React.useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -189,30 +216,38 @@ export default function VacationsScreen() {
                 </View>
 
                 <View className="flex-row gap-2">
-                  <View className="flex-1 rounded-xl bg-secondary/50 p-3 items-center">
-                    <Text className="text-[11px] text-muted-foreground">
+                  <View className="flex-1 rounded-xl bg-secondary/50 p-2.5 items-center">
+                    <Text className="text-[10px] text-muted-foreground">
                       Ganados
                     </Text>
-                    <Text className="text-xl font-poppins-bold text-foreground">
+                    <Text className="text-lg font-poppins-bold text-foreground">
                       {summary?.TotalEarned ?? 0}
                     </Text>
                   </View>
-                  <View className="flex-1 rounded-xl bg-secondary/50 p-3 items-center">
-                    <Text className="text-[11px] text-muted-foreground">
-                      Usados
+                  <View className="flex-1 rounded-xl bg-secondary/50 p-2.5 items-center">
+                    <Text className="text-[10px] text-muted-foreground">
+                      Tomados
                     </Text>
-                    <Text className="text-xl font-poppins-bold text-foreground">
-                      {summary?.TotalTaken ?? 0}
+                    <Text className="text-lg font-poppins-bold text-foreground">
+                      {periods.reduce((acc, p) => acc + (p.VpeDaysTaken ?? 0), 0)}
+                    </Text>
+                  </View>
+                  <View className="flex-1 rounded-xl bg-secondary/50 p-2.5 items-center">
+                    <Text className="text-[10px] text-muted-foreground">
+                      Vendidos
+                    </Text>
+                    <Text className="text-lg font-poppins-bold text-amber-500">
+                      {periods.reduce((acc, p) => acc + (p.VpeDaysSold ?? 0), 0)}
                     </Text>
                   </View>
                   <View
-                    className="flex-1 rounded-xl p-3 items-center"
+                    className="flex-1 rounded-xl p-2.5 items-center"
                     style={{ backgroundColor: "#10b98118" }}
                   >
-                    <Text className="text-[11px] text-emerald-600">
-                      Disponibles
+                    <Text className="text-[10px] text-emerald-600">
+                      Libres
                     </Text>
-                    <Text className="text-xl font-poppins-bold text-emerald-600">
+                    <Text className="text-lg font-poppins-bold text-emerald-600">
                       {summary?.TotalPending ?? 0}
                     </Text>
                   </View>
@@ -332,29 +367,132 @@ export default function VacationsScreen() {
           transparent
           onRequestClose={() => setModalOpen(false)}
         >
-          <View className="flex-1 justify-end bg-black/50">
-            <View className="rounded-t-3xl bg-card p-5 gap-4">
+          <View className="flex-1 justify-end bg-black/60 p-0 sm:p-4 sm:justify-center">
+            <View className="w-full max-w-lg self-center rounded-t-3xl sm:rounded-3xl bg-card border border-border/50 p-5 gap-4">
               <View className="flex-row items-center justify-between">
                 <Text className="text-base font-poppins-bold text-foreground">
                   Solicitar Vacaciones
                 </Text>
                 <Pressable
-                  onPress={() => setModalOpen(false)}
+                  onPress={() => {
+                    setPickerOpen(false);
+                    setModalOpen(false);
+                  }}
                   className="h-8 w-8 items-center justify-center rounded-full bg-secondary"
                 >
                   <X size={16} color="#71717a" />
                 </Pressable>
               </View>
 
-              <View className="gap-1">
+              <View className="gap-1.5">
                 <Text className="text-xs font-poppins-medium text-muted-foreground">
-                  Fecha de inicio (AAAA-MM-DD)
+                  Fecha de inicio
                 </Text>
-                <Input
-                  value={startDate}
-                  onChangeText={setStartDate}
-                  placeholder="2027-02-01"
-                />
+                <Pressable
+                  onPress={() => setPickerOpen((o) => !o)}
+                  className="flex-row items-center justify-between rounded-xl border border-border/70 bg-background px-3.5 py-2.5"
+                >
+                  <View className="flex-row items-center gap-2">
+                    <Calendar size={16} color={primaryColor} />
+                    <Text className="text-sm font-poppins-semibold text-foreground">
+                      {startDt.isValid
+                        ? startDt.toFormat("dd/MM/yyyy")
+                        : "Seleccionar fecha"}
+                    </Text>
+                  </View>
+                  <Text className="text-[11px] font-poppins-medium text-muted-foreground">
+                    {pickerOpen ? "Ocultar" : "Cambiar"}
+                  </Text>
+                </Pressable>
+
+                {pickerOpen && (
+                  <View className="rounded-2xl border border-border/60 bg-background p-3 gap-2">
+                    <View className="flex-row items-center justify-between px-1">
+                      <Pressable
+                        onPress={() =>
+                          setPickerMonth((m) => m.minus({ months: 1 }))
+                        }
+                        className="h-7 w-7 items-center justify-center rounded-lg bg-secondary"
+                      >
+                        <ChevronLeft size={15} color="#a1a1aa" />
+                      </Pressable>
+                      <Text className="text-xs font-poppins-semibold text-foreground capitalize">
+                        {pickerMonth.toFormat("MMMM yyyy")}
+                      </Text>
+                      <Pressable
+                        onPress={() =>
+                          setPickerMonth((m) => m.plus({ months: 1 }))
+                        }
+                        className="h-7 w-7 items-center justify-center rounded-lg bg-secondary"
+                      >
+                        <ChevronRight size={15} color="#a1a1aa" />
+                      </Pressable>
+                    </View>
+
+                    <View className="flex-row">
+                      {["L", "M", "M", "J", "V", "S", "D"].map((w, idx) => (
+                        <Text
+                          key={`${w}-${idx}`}
+                          className="flex-1 text-center text-[10px] font-poppins-semibold text-muted-foreground py-1"
+                        >
+                          {w}
+                        </Text>
+                      ))}
+                    </View>
+
+                    <View className="flex-row flex-wrap">
+                      {pickerDays.map((d) => {
+                        const iso = d.toISODate()!;
+                        const inMonth = d.month === pickerMonth.month;
+                        const isStart = iso === startDate;
+                        const inRange =
+                          startDt.isValid &&
+                          endDt !== null &&
+                          d >= startDt.startOf("day") &&
+                          d <= endDt.startOf("day");
+
+                        return (
+                          <Pressable
+                            key={iso}
+                            onPress={() => {
+                              setStartDate(iso);
+                              setPickerOpen(false);
+                            }}
+                            style={{
+                              width: "14.2857%",
+                              backgroundColor: isStart
+                                ? primaryColor
+                                : inRange
+                                  ? `${primaryColor}28`
+                                  : "transparent",
+                            }}
+                            className="h-8 items-center justify-center rounded-lg"
+                          >
+                            <Text
+                              className={`text-xs ${
+                                isStart
+                                  ? "font-poppins-bold text-white"
+                                  : inMonth
+                                    ? "text-foreground"
+                                    : "text-muted-foreground/40"
+                              }`}
+                            >
+                              {d.day}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+                )}
+
+                {endDt && returnDt && (
+                  <Text className="text-[11px] text-emerald-500">
+                    Descanso: {startDt.toFormat("dd/MM/yyyy")} al{" "}
+                    {endDt.toFormat("dd/MM/yyyy")} · Retorno:{" "}
+                    {returnDt.toFormat("dd/MM/yyyy")}
+                  </Text>
+                )}
               </View>
 
               <View className="gap-1">
